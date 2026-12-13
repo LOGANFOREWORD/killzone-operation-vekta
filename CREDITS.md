@@ -1,4 +1,4 @@
-# Crediti — Killzone 1 Remastered
+# Crediti — Killzone - Operation Vekta
 
 Questo documento elenca **chi ha fatto cosa**, in modo onesto.  
 Il port nativo esiste grazie al lavoro upstream; questo repository è un **companion personale / for fun**.
@@ -41,7 +41,7 @@ Senza questi progetti non esisterebbe nulla di giocabile:
 
 ## Questo repository (LOGANFOREWORD — “for fun”)
 
-Nome pubblico: **Killzone 1 Remastered** (companion / launcher + patch locali).  
+Nome pubblico: **Killzone - Operation Vekta** (companion / launcher + patch locali; slug GitHub `killzone-operation-vekta`).  
 Scope: miglioramenti **locali e onesti**, non un rewrite del port.
 
 ### Cosa ha aggiunto / migliorato rispetto all’upstream (lista concreta)
@@ -54,6 +54,7 @@ Scope: miglioramenti **locali e onesti**, non un rewrite del port.
 - Preset **UI nitida** (D3D12+CAS, audio-safe) vs **Effetti full** (Vulkan+FSR1 opt-in).
 - Path portabili: `KILLZONE_ROOT`, `KILLZONE_ISO`, discovery `PC-Extended`, prefs in `%LOCALAPPDATA%\Killzone1Remastered\`.
 - Tip/config e commenti in `killzone.ini` allineati ai default Remastered (mira, VSync, profilo grafico).
+- Tip hitch (IT/EN): VSync + UI nitida + `KZ_VU_CACHE_MB=256` + buffer audio.
 
 #### Mira / input KBM (patch runtime su Extended)
 
@@ -65,10 +66,11 @@ Scope: miglioramenti **locali e onesti**, non un rewrite del port.
 - Fix **focus / relative mouse**: `SetCaptured` idempotente; re-assert grab dopo `FOCUS_LOST` (borderless/Vulkan); backup delta da motion events se il poll relative è vuoto.
 - Piccoli aggiustamenti correlati (debt yaw, niente black-hole su `dt`/turnSpeed in hitch).
 
-#### Audio
+#### Audio / stabilità
 
-- Buffer / reserve audio più ampi e profilo default meno aggressivo sotto FSR1/Vulkan (riduce crackling in sessioni “remastered”).
-- Allineamento tip/config del launcher al profilo audio-safe.
+- Buffer / reserve audio più ampi (`KZ_AUDIO_BUFFER_MS=360`, `KZ_AUDIO_HIGH_MS=560`) e profilo default meno aggressivo sotto FSR1/Vulkan.
+- Cache microVU1 alzata via env (`KZ_VU_CACHE_MB=256`) per ridurre reset periodici “cache full”.
+- Allineamento tip/config del launcher al profilo audio-safe / UI nitida.
 
 #### Docs / packaging
 

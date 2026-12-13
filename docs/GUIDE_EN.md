@@ -1,6 +1,6 @@
 # Setup / run (short EN)
 
-This repo ships a **C# launcher** and docs only. Build the game port from [KillzoneRecomp-Extended](https://github.com/Tzeentchnet/KillzoneRecomp-Extended). **Bring your own legal ISO** (USA Remastered path expects `SCUS-97402`).
+**Killzone - Operation Vekta** ships a **C# launcher** and docs only. Build the game port from [KillzoneRecomp-Extended](https://github.com/Tzeentchnet/KillzoneRecomp-Extended). **Bring your own legal ISO** (USA Remastered path expects `SCUS-97402`). Stable defaults: Sharp UI + VSync, `KZ_VU_CACHE_MB=256`, audio buffers 360/560.
 
 1. Build Extended per upstream `docs/building.md`. Optionally apply `patches/src/extended-local-improvements.patch`.  
 2. Place the player folder as `PC-Extended\` under your game root (local only — never commit it).  

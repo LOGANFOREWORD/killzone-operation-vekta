@@ -3,6 +3,7 @@
 ## 0. Premessa
 
 Questo repo fornisce il **launcher** e le istruzioni. Il motore del port è [KillzoneRecomp-Extended](https://github.com/Tzeentchnet/KillzoneRecomp-Extended).  
+Progetto: **Killzone - Operation Vekta** (companion for-fun).  
 Serve la **tua** ISO legale (Remastered USA → `SCUS-97402`).
 
 ## 1. Prepara Extended (upstream)
@@ -60,8 +61,10 @@ Copia anche la cartella `locales\`.
 
 ### Profili utili nel launcher
 
-- **UI nitida** (default consigliato): D3D12 + CAS, upscaler off — meno stress audio.  
-- **Effetti full**: Vulkan + FSR1 — può stressare l’audio sotto carico.
+- **UI nitida** (default stabile P0): D3D12 + CAS, upscaler off, VSync on — meno stress audio.  
+- **Effetti full**: Vulkan + FSR1 — opt-in; può stressare l’audio sotto carico.  
+- Env: `KZ_VU_CACHE_MB=256`, `KZ_AUDIO_BUFFER_MS=360`, `KZ_AUDIO_HIGH_MS=560`.  
+- Se stutter/hitch: UI nitida + VSync + VU 256 + buffer audio; ISO su SSD/NVMe.
 
 ## 5. Lingue gioco
 

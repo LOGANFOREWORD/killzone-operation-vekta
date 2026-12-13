@@ -1,6 +1,7 @@
-# Killzone1-Remastered (launcher)
+# Killzone - Operation Vekta (launcher)
 
-Launcher WinForms C# dedicato: scrive `PC-Extended\killzone.ini` e avvia `killzone.exe --no-launcher`.
+Launcher WinForms C# dedicato (`Killzone1-Remastered.exe`): scrive `PC-Extended\killzone.ini` e avvia `killzone.exe --no-launcher`.  
+Default stabile: **UI nitida** + VSync; env `KZ_VU_CACHE_MB=256` e buffer audio 360/560.
 
 ## Compilare
 

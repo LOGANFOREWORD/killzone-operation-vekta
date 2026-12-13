@@ -1,5 +1,6 @@
-﻿; Killzone PC settings example — edited by Killzone1-Remastered launcher
+﻿; Killzone - Operation Vekta — example ini (UI nitida / P0 stabile)
 ; Put YOUR legal ISO path below. Do not redistribute game ISOs.
+; Env tip: KZ_VU_CACHE_MB=256  KZ_AUDIO_BUFFER_MS=360  KZ_AUDIO_HIGH_MS=560
 
 [Display]
 WindowMode=borderless
@@ -8,37 +9,37 @@ Height=1440
 VSync=1
 FpsLimit=120
 ShowFps=1
+FramePacing=0
 ThreadedGraphics=0
 
 [Graphics]
-Renderer=vulkan
-Upscale=3
+Renderer=d3d12
+RenderScalePolicy=quality
+Upscale=4
+Upscaler=off
+UpscalerSharpening=0
 Aspect=16:9
 Anisotropy=16
-FXAA=1
+Mipmapping=highest
+FXAA=0
 SMAA=0
-SmaaThreshold=0.2
 TextureReplacement=1
 Bilinear=1
 SharpScaling=1
 Sharpen=40
-NoiseFilter=1
+NoiseFilter=0
 MotionBlur=0
-Glow=1
-LensBlur=1
+Glow=0
+LensBlur=0
 RenderDistance=2
 LodScale=2
 FieldOfView=98
 WeaponFieldOfView=92
-Upscaler=fsr1
-UpscalerSharpening=0
-Mipmapping=highest
-RenderScalePolicy=quality
 
 [Input]
-MouseSensitivity=1.7
+MouseSensitivity=3.0
 MouseYawScale=0.85
-MousePitchScale=2
+MousePitchScale=1.70
 InvertY=0
 RawMouse=1
 AimMode=Hold

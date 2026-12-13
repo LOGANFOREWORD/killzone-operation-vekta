@@ -1,6 +1,10 @@
 # Pack lingua launcher — Italiano
 # Formato: chiave=valore   (\n = a capo)
 
+app_title=Killzone - Operation Vekta
+app_hero=KILLZONE - OPERATION VEKTA
+app_subtitle=1200×780 · locked 120 · UI nitida · PC-Extended · English · --no-launcher
+
 err_no_extended=Cartella PC-Extended mancante:\n
 err_no_exe=Manca killzone.exe in PC-Extended.\n
 err_no_iso=ISO USA (SCUS-97402) mancante.\nUsa la tua copia legale del gioco.\nImposta KILLZONE_ISO, Paths.ISO nell'ini, oppure metti l'ISO in GameRoot\ISO\.\nAtteso:\n
@@ -21,3 +25,7 @@ btn_close=Chiudi
 
 status_iso_ok=●  ISO USA OK  ·  Play → killzone.exe --no-launcher  ·  locked 120 ·  Show=0
 status_iso_missing=●  ISO USA mancante
+
+tip_display_default=Default = «UI nitida» (D3D12+CAS, VSync on, audio-safe). «Effetti full» = Vulkan+FSR1 opt-in.
+tip_hitch=Se stutter/hitch: VSync on + UI nitida + KZ_VU_CACHE_MB=256 (bat) + buffer audio 360/560. ISO meglio su SSD/NVMe.
+tip_audio_lang=Gioco: English (boot USA SCUS-97402). Nessuno switch lingua → emulatore.\nIT reale solo fuori da questo EXE (PCSX2 + SCES-52004 via bat separato).\nAudio: KZ_AUDIO_BUFFER_MS=360 / KZ_AUDIO_HIGH_MS=560 (già nel bat Remastered).

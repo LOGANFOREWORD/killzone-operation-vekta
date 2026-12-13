@@ -1,4 +1,4 @@
-// Killzone 1 Remastered — launcher wide (nav + pannelli). Nessun PCSX2.
+// Killzone - Operation Vekta — launcher wide (nav + pannelli). Nessun PCSX2.
 // Rebuild: launcher\build.bat  (pubblicato in killzone-pc-native-for-fun)
 using System;
 using System.Collections.Generic;
@@ -261,7 +261,7 @@ namespace Killzone1Remastered
                                 "FpsLimit=" + s.FpsLimit + " VSync=" + (s.VSync ? 1 : 0) + "\n" +
                                 "Glow=" + (s.Glow ? 1 : 0) + " Upscale=" + s.Upscale + " Upscaler=" + s.Upscaler + "\n" +
                                 "MouseSens=" + Fmt(s.MouseSensitivity) + " RawMouse=" + (s.RawMouse ? 1 : 0),
-                                "Killzone 1 Remastered",
+                                "Killzone - Operation Vekta",
                                 MessageBoxButtons.OK, MessageBoxIcon.Information);
                             return 0;
                         }
@@ -615,9 +615,10 @@ namespace Killzone1Remastered
             if (!text.Contains(headerTag))
             {
                 string header =
-                    "; KillzoneRecomp-Extended - profilo REMASTERED locked 120 @1440p\r\n" +
+                    "; Killzone - Operation Vekta / KillzoneRecomp-Extended — locked 120 @1440p\r\n" +
                     "; UI unica = Killzone1-Remastered.exe (Launcher.Show=0, --no-launcher).\r\n" +
-                    "; Default = UI nitida (D3D12+CAS, audio-safe). Effetti full = Vulkan+FSR1 opt-in (può stressare audio).\r\n" +
+                    "; Default = UI nitida (D3D12+CAS, VSync on, audio-safe). Effetti full = Vulkan+FSR1 opt-in.\r\n" +
+                    "; Hitch: KZ_VU_CACHE_MB=256 + KZ_AUDIO_BUFFER_MS=360 / KZ_AUDIO_HIGH_MS=560 (bat o env launcher).\r\n" +
                     "; Mira: lineare KBM (delta × sens × scale). Yaw=0.85 Pitch=1.70 RawMouse=1. MotionBlur=0.\r\n" +
                     "; Nessun PCSX2 da questo EXE. Boot English SCUS-97402.\r\n\r\n";
                 while (text.StartsWith(";") || text.StartsWith("\r") || text.StartsWith("\n"))
@@ -805,7 +806,17 @@ namespace Killzone1Remastered
             psi.EnvironmentVariables["__GLX_VENDOR_LIBRARY_NAME"] = "nvidia";
             psi.EnvironmentVariables["CUDA_VISIBLE_DEVICES"] = "0";
             psi.EnvironmentVariables["SHIM_MCCOMPAT"] = "0x800000001";
+            // P0 stabilità: VU cache 256 MB + buffer audio (bat/User env vincono se già impostati).
+            EnsureChildEnv(psi, "KZ_VU_CACHE_MB", "256");
+            EnsureChildEnv(psi, "KZ_AUDIO_BUFFER_MS", "360");
+            EnsureChildEnv(psi, "KZ_AUDIO_HIGH_MS", "560");
             Process.Start(psi);
+        }
+
+        static void EnsureChildEnv(ProcessStartInfo psi, string key, string defaultValue)
+        {
+            string existing = Environment.GetEnvironmentVariable(key);
+            psi.EnvironmentVariables[key] = string.IsNullOrWhiteSpace(existing) ? defaultValue : existing;
         }
 
         static bool IsTrue(string v)
@@ -823,7 +834,7 @@ namespace Killzone1Remastered
         {
             try
             {
-                MessageBox.Show(message, "Killzone 1 Remastered",
+                MessageBox.Show(message, "Killzone - Operation Vekta",
                     MessageBoxButtons.OK, MessageBoxIcon.Error);
             }
             catch
@@ -1336,7 +1347,7 @@ namespace Killzone1Remastered
         public MainForm(Settings initial)
         {
             Current = initial.Clone();
-            Text = "Killzone 1 Remastered";
+            Text = Loc.T("app_title", "Killzone - Operation Vekta");
             FormBorderStyle = FormBorderStyle.FixedSingle;
             MaximizeBox = false; MinimizeBox = true;
             StartPosition = FormStartPosition.CenterScreen;
@@ -1598,12 +1609,21 @@ namespace Killzone1Remastered
 
             var hint = new Label
             {
-                Text = "Default = «UI nitida» (D3D12+CAS, audio-safe). «Effetti full» = Vulkan+FSR1 opt-in (può cracklare l'audio sotto carico).",
-                Location = new Point(0, 380), Size = new Size(CardW, 40),
+                Text = Loc.T("tip_display_default",
+                    "Default = «UI nitida» (D3D12+CAS, VSync on, audio-safe). «Effetti full» = Vulkan+FSR1 opt-in."),
+                Location = new Point(0, 380), Size = new Size(CardW, 28),
+                ForeColor = Theme.TextMuted, Font = new Font("Segoe UI", 8.5f), BackColor = Theme.Bg
+            };
+            var hitch = new Label
+            {
+                Text = Loc.T("tip_hitch",
+                    "Se stutter/hitch: VSync on + UI nitida + KZ_VU_CACHE_MB=256 (bat) + buffer audio 360/560. ISO meglio su SSD/NVMe."),
+                Location = new Point(0, 406), Size = new Size(CardW, 28),
                 ForeColor = Theme.TextMuted, Font = new Font("Segoe UI", 8.5f), BackColor = Theme.Bg
             };
             page.Controls.Add(card);
             page.Controls.Add(hint);
+            page.Controls.Add(hitch);
             return page;
         }
 
@@ -1817,9 +1837,11 @@ namespace Killzone1Remastered
 
             var tip = new Label
             {
-                Text = "Gioco: English (boot USA SCUS-97402). Nessuno switch lingua → emulatore.\n" +
-                       "IT reale solo fuori da questo EXE (PCSX2 + SCES-52004 via bat separato).",
-                Location = new Point(20, 140), Size = new Size(CardW - 60, 70),
+                Text = Loc.T("tip_audio_lang",
+                    "Gioco: English (boot USA SCUS-97402). Nessuno switch lingua → emulatore.\n" +
+                    "IT reale solo fuori da questo EXE (PCSX2 + SCES-52004 via bat separato).\n" +
+                    "Audio: KZ_AUDIO_BUFFER_MS=360 / KZ_AUDIO_HIGH_MS=560 (già nel bat Remastered)."),
+                Location = new Point(20, 130), Size = new Size(CardW - 60, 90),
                 ForeColor = Theme.TextMuted, Font = new Font("Segoe UI", 8.75f), BackColor = Theme.Card
             };
             card.Controls.Add(tip);
@@ -1942,8 +1964,8 @@ namespace Killzone1Remastered
                 using (var bTitle = new SolidBrush(Theme.Text))
                 using (var bSub = new SolidBrush(Theme.TextMuted))
                 {
-                    g.DrawString("KILLZONE 1 REMASTERED", fTitle, bTitle, 22, 12);
-                    g.DrawString("1200×780 · locked 120 · PC-Extended · English · --no-launcher", fSub, bSub, 24, 44);
+                    g.DrawString(Loc.T("app_hero", "KILLZONE - OPERATION VEKTA"), fTitle, bTitle, 22, 12);
+                    g.DrawString(Loc.T("app_subtitle", "1200×780 · locked 120 · UI nitida · PC-Extended · English · --no-launcher"), fSub, bSub, 24, 44);
                 }
                 using (var pen = new Pen(Theme.CardBorder))
                     g.DrawLine(pen, 0, header.Height - 1, header.Width, header.Height - 1);

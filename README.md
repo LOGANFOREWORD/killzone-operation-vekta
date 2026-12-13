@@ -1,4 +1,4 @@
-# Killzone 1 Remastered
+# Killzone - Operation Vekta
 
 Companion **personale / for fun** intorno al port nativo non ufficiale di *Killzone* (PS2 → PC): launcher Windows (C#), preset, patch mira/input/audio e docs.  
 **Questo repository non include il gioco, ISO, dump, asset Sony né `killzone.exe`.**
@@ -6,6 +6,8 @@ Companion **personale / for fun** intorno al port nativo non ufficiale di *Killz
 > **Bring your own disc.** Usa **la tua copia/dump legale** di Killzone (tipicamente ISO NTSC-U `SCUS-97402` per il profilo Remastered USA). Nessun file commerciale viene redistribuito qui.
 
 > **Non ufficiale.** Non è un prodotto Sony / Guerrilla. L’autore del companion ha solo **esteso e migliorato** pezzi concreti sopra l’upstream — il lavoro pesante (recomp, host, renderer) è di KillzoneRecomp / KillzoneRecomp-Extended.
+
+Repo GitHub: [LOGANFOREWORD/killzone-operation-vekta](https://github.com/LOGANFOREWORD/killzone-operation-vekta)
 
 ## Cosa c’è / cosa non c’è
 
@@ -37,8 +39,8 @@ Rispetto a un checkout Extended tipico, qui trovi:
 - **Scale pitch/yaw** separati (`MouseYawScale` / `MousePitchScale`) in ini + UI
 - **Bypass / gestione scope mode 2** (sniper) e **mute pad look** mentre mira il mouse
 - **Focus / relative mouse fixes** — re-grab dopo `FOCUS_LOST`, capture idempotente, fallback delta da motion events
-- **Buffer audio** più ampi / profilo default audio-safe sotto carico FSR/Vulkan
-- **Tip/config + docs** IT/EN (install, legale, changelog locale, come applicare le patch)
+- **Buffer audio** più ampi (`KZ_AUDIO_BUFFER_MS=360` / `KZ_AUDIO_HIGH_MS=560`) + **VU cache 256 MB** (`KZ_VU_CACHE_MB=256`)
+- **Tip hitch** + docs IT/EN (install, legale, changelog locale, come applicare le patch)
 
 Dettaglio completo: [CREDITS.md](CREDITS.md) · changelog locale: [docs/CHANGELOG_LOCAL.md](docs/CHANGELOG_LOCAL.md) · nota legale: [docs/LEGAL.md](docs/LEGAL.md)
 
@@ -63,6 +65,13 @@ Dettaglio completo: [CREDITS.md](CREDITS.md) · changelog locale: [docs/CHANGELO
 6. Copia `locales\` accanto all’exe (opzionale: `KILLZONE_LAUNCHER_LANG=it` o `en`).  
 7. Avvia il launcher → **PLAY** (scrive `killzone.ini` e lancia `PC-Extended\killzone.exe --no-launcher`).
 
+### Default stabile (P0)
+
+- Profilo **UI nitida** (D3D12 + CAS, Upscaler off) + **VSync on**
+- Env: `KZ_VU_CACHE_MB=256`, `KZ_AUDIO_BUFFER_MS=360`, `KZ_AUDIO_HIGH_MS=560` (bat Remastered o impostate dal launcher)
+- Se stutter: UI nitida + VSync + VU 256 + buffer audio; ISO preferibilmente su SSD/NVMe
+- **Effetti full** (Vulkan+FSR1) resta opt-in
+
 Guida completa (IT): [docs/GUIDA_IT.md](docs/GUIDA_IT.md) · Short EN: [docs/GUIDE_EN.md](docs/GUIDE_EN.md)  
 Come applicare i miglioramenti C++ locali: [patches/README.md](patches/README.md)
 
@@ -74,4 +83,4 @@ Come applicare i miglioramenti C++ locali: [patches/README.md](patches/README.md
 
 ## English (short)
 
-**Killzone 1 Remastered** is a personal **for-fun** companion (custom WinForms launcher, KBM aim tweaks, audio buffer defaults, docs) around the unofficial Killzone PC recomp port. **No game files.** Build Extended from upstream, use your own legal ISO, build this C# launcher, point `KILLZONE_ROOT` at your game folder. Full credit to KillzoneRecomp / KillzoneRecomp-Extended authors — see [CREDITS.md](CREDITS.md).
+**Killzone - Operation Vekta** is a personal **for-fun** companion (custom WinForms launcher, KBM aim tweaks, audio/VU stability defaults, docs) around the unofficial Killzone PC recomp port. **No game files.** Build Extended from upstream, use your own legal ISO, build this C# launcher, point `KILLZONE_ROOT` at your game folder. Full credit to KillzoneRecomp / KillzoneRecomp-Extended authors — see [CREDITS.md](CREDITS.md).

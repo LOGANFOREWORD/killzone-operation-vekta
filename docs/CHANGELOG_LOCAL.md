@@ -3,6 +3,13 @@
 Elenco onesto di ciò che abbiamo esteso/migliorato rispetto a un checkout Extended tipico.  
 **Non** sostituisce il changelog upstream. Dettaglio crediti: [CREDITS.md](../CREDITS.md).
 
+## 2026-12-13 — Operation Vekta + P0 stabilità
+
+- Rename pubblico: **Killzone - Operation Vekta** (repo `killzone-operation-vekta`).
+- Default stabile: profilo **UI nitida** + VSync on; tip hitch IT/EN.
+- Env: `KZ_VU_CACHE_MB=256`, `KZ_AUDIO_BUFFER_MS=360`, `KZ_AUDIO_HIGH_MS=560` (bat + launcher).
+- Docs patch overlay: `patches/README.md` + `UPSTREAM_COMMIT.txt`.
+
 ## Launcher (questo repo)
 
 - UI WinForms wide con navigazione a colonna fissa (fix overlay/ghost text al primo paint).
