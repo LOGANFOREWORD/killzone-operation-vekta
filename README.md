@@ -62,8 +62,11 @@ Dettaglio completo: [CREDITS.md](CREDITS.md) · changelog locale: [docs/CHANGELO
    build.bat
    ```
 5. Imposta `KILLZONE_ROOT` alla cartella che contiene `PC-Extended\`, **oppure** metti `Killzone1-Remastered.exe` nella game root.  
-6. Copia `locales\` accanto all’exe (opzionale: `KILLZONE_LAUNCHER_LANG=it` o `en`).  
+6. Copia `locales\` accanto all’exe (opzionale: `KILLZONE_LAUNCHER_LANG=it` o `en`; `KILLZONE_LOCALES=<dir>`).  
 7. Avvia il launcher → **PLAY** (scrive `killzone.ini` e lancia `PC-Extended\killzone.exe --no-launcher`).
+
+Patch Extended locali: `patches\apply-overlay.ps1` (commit in `patches\UPSTREAM_COMMIT.txt`).  
+Smoke path senza drive fisso: `tools\test-paths.ps1`.
 
 ### Default stabile (P0)
 

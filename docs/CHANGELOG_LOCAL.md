@@ -3,6 +3,13 @@
 Elenco onesto di ciò che abbiamo esteso/migliorato rispetto a un checkout Extended tipico.  
 **Non** sostituisce il changelog upstream. Dettaglio crediti: [CREDITS.md](../CREDITS.md).
 
+## 2026-12-13 — P1 launcher modular + i18n/path/packaging
+
+- Launcher spezzato in moduli: `Loc` / `GamePaths` / `Settings` / `PrefsStore` / `IniWriter` / `MainForm` / `Controls` / `Theme` / `Util` / `Program`.
+- i18n: SoT unica `locales/` IT+EN; stringhe UI principali via `Loc.T`; `lang/` deprecato come SoT.
+- Path: `KILLZONE_ROOT` / `KILLZONE_ISO` / `KILLZONE_LOCALES` rafforzati; smoke `tools/test-paths.ps1` (fixture temp, no G:).
+- Patch packaging: `patches/apply-overlay.ps1` + commit pinnato in `UPSTREAM_COMMIT.txt`.
+
 ## 2026-12-13 — Operation Vekta + P0 stabilità
 
 - Rename pubblico: **Killzone - Operation Vekta** (repo `killzone-operation-vekta`).
