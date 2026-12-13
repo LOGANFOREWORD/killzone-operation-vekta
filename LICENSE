@@ -1,7 +1,6 @@
 MIT License
 
-Copyright (c) 2026 contributors of "Killzone PC Native - for fun"
-(launcher C#, documentation, and local patches authored in this repository)
+Copyright (c) 2026 killzone-pc-native-for-fun contributors (launcher and local patches)
 
 Permission is hereby granted, free of charge, to any person obtaining a copy
 of this software and associated documentation files (the "Software"), to deal
@@ -23,14 +22,18 @@ SOFTWARE.
 
 ---------------------------------------------------------------------------
 
-Third-party / upstream
+Upstream notice
 
-Files under patches/ and src-overlay/ are modifications of code from
-Killzone Recomp Extended (Copyright (c) 2026 drakolordx7;
-Copyright (c) 2026 Killzone Recomp Extended Maintainers), MIT licensed.
-Retain their copyright notices when redistributing those portions.
+Patches and overlays under patches/ and src-overlay/ are derived from
+Killzone Recomp Extended (https://github.com/Tzeentchnet/KillzoneRecomp-Extended),
+which licenses its own repository code under the MIT License
+(Copyright (c) 2026 drakolordx7; Copyright (c) 2026 Killzone Recomp Extended
+Maintainers). You must retain their copyright notice when redistributing those
+derived portions.
 
-Building and distributing killzone.exe (linking PCSX2 / PS2Recomp) is subject
-to GPL-3.0 as stated by upstream. This repository does not ship that binary.
+Extended also documents GPL-3.0 obligations for PCSX2/PS2Recomp wrappers and
+for linked builds (killzone.exe). Building a full game binary from patched
+sources inherits those GPL-3.0 terms — see Extended's LICENSE and LICENSE-GPL-3.0.
 
-Killzone is a trademark of its respective owners. This project is unofficial.
+This repository does not include Killzone game assets or disc images.
+Killzone is property of Sony / Guerrilla Games. Not affiliated with Sony.

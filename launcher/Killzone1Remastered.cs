@@ -107,9 +107,7 @@ namespace Killzone1Remastered
                 }
             }
 
-            if (root == null && Directory.Exists(@"G:\Games\Killzone 1\PC-Extended"))
-                root = @"G:\Games\Killzone 1";
-
+            // No machine-specific fallbacks (e.g. G:\…) in the public tree.
             if (root == null)
                 root = Path.GetFullPath(Path.Combine(AppDomain.CurrentDomain.BaseDirectory, ".."));
 
