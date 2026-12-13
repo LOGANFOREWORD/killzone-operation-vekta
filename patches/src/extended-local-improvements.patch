@@ -1,0 +1,666 @@
+﻿diff --git a/src/kz_aim.cpp b/src/kz_aim.cpp
+index 84aca89..6c587a7 100644
+--- a/src/kz_aim.cpp
++++ b/src/kz_aim.cpp
+@@ -58,13 +58,14 @@ namespace
+     bool g_log = false;
+     std::chrono::steady_clock::time_point g_lastTake{};
+ 
+-    // Mouse yaw goes in as the turn value. Because every turn value acts in two consecutive frames, the mouse keeps a
+-    // debt (heading change still owed) and commands half of it per frame: the two steps of one command add up to the
+-    // debt at equal frame times, and the debt is charged with the frame times that really applied, so the total is
+-    // exact and nothing drifts. The effect is a two-frame average of the mouse motion.
++    // Mouse yaw goes in as the turn value on ctrl+0x3C (body: heading += turn * T * dt). Direct writes to ctl+0x78
++    // do not drive the walking camera — ApplyLook yaw is rebuilt from the look *rate* and discarded. Every turn value
++    // acts in two consecutive frames, so the mouse keeps a debt (heading still owed) and commands half of it per
++    // frame: totals stay exact. Pitch is applied as an angle on ApplyLook's f14. Pad look is muted/scrubbed on the
++    // input + aim side so clamp±1 / stick^3 / lookAccel cannot swallow a wide flick into max stick rate.
+     float g_yawDebt = 0.0f;       // radians of heading still to apply
+     float g_prevTurn = 0.0f;      // mouse turn value commanded last frame (its second step happens this frame)
+-    float g_mouseRate = 0.0f;     // turn value added this frame (log)
++    float g_mouseRate = 0.0f;     // turn value written this frame (log; uncapped, not stick ±1)
+     float g_pendingPitch = 0.0f;  // radians, applied in the next ApplyLook
+     float g_ctrlDt = 0.0f;        // frame timer dt read at the controller update
+ 
+@@ -249,20 +250,23 @@ namespace
+         const uint32_t player = rd32(rdram, ctrl + 0x18);
+         if (player < 0x00100000u || player >= 0x02000000u)
+             return;
++        const auto now = std::chrono::steady_clock::now();
+         if (!g_announced)
+         {
+             std::printf("[kz] mouse aim: local player 0x%x\n", player);
+             g_announced = true;
++            // First validated player: start fresh so the steady_clock epoch gap cannot DROP the first aim sample.
++            g_lastTake = now;
+         }
+         g_player = player;
+         g_ctrl = ctrl;
+         kzInputMarkGameplayStarted();
+         kzInputSetAimPatchActive(true);
+ 
+-        const auto now = std::chrono::steady_clock::now();
+         const double since = std::chrono::duration<double>(now - g_lastTake).count();
+         g_lastTake = now;
+-        const KzMouseDelta d = kzInputTakeMouseDelta();
++        // Take AFTER we know we will process this completion. (Old path took then dropped on dt==0 / stale,
++        // which ate every relative sample while arrow-stick look kept working — mouse-only black hole.)
+         g_mouseRate = 0.0f;
+         g_pendingPitch = 0.0f;
+         g_ctrlDt = frameDt(rdram);
+@@ -275,35 +279,69 @@ namespace
+         const uint32_t ctl = rd32(rdram, player + 0x31C);
+         probeScope(rdram, player, ctl);
+         const float zoom = rdf(rdram, ctl + 0x44C);
+-        const float turnSpeed = (zoom > 0.01f) ? rdf(rdram, ctl + 0x190) / zoom : 0.0f; // rad/s at turn value 1
+-        const float dt = g_ctrlDt;
++        // Body turn speed T = ctl+0x190 / zoom (findings: ~2.0944 rad/s unzoomed). Fall back if zoom/field is unset
++        // so a bad read cannot DROP every mouse sample while arrow-stick look still works.
++        float turnSpeed = (zoom > 0.01f) ? rdf(rdram, ctl + 0x190) / zoom : 0.0f;
++        if (!(turnSpeed > 0.01f))
++            turnSpeed = 2.0944f;
++        // Frame timer can read 0 on hitch / first tick; arrows still turn via stick. Never black-hole mouse on dt.
++        float dt = g_ctrlDt;
++        if (!(dt > 0.0f))
++            dt = 1.0f / 60.0f;
++        g_ctrlDt = dt;
+         updateHoldAim(rdram, ctl);
+-        const bool drop = since >= kStaleSeconds || !(turnSpeed > 0.01f) || !(dt > 0.0f);
+-        if (g_log && (d.dx != 0.0f || d.dy != 0.0f)) // KZ_AIM_LOG: every mouse motion that reaches the patch, and why it is dropped
+-            std::printf("[kz-aim] mouse dx=%.1f dy=%.1f %s since=%.3f turnSpeed=%.4f (ctl %08x +0x190=%.4f zoom=%.3f) dt=%.5f\n", d.dx, d.dy,
+-                        drop ? "DROPPED" : "taken", since, turnSpeed, ctl, rdf(rdram, ctl + 0x190), zoom, dt);
+-        if (drop)
++        const bool longGap = since >= kStaleSeconds;
++        if (longGap)
+         {
+-            g_yawDebt = 0.0f; // menus, loading, pause: drop stale motion and any pending correction
++            // Menus / pause / load hitch: forget latched turn debt, but still accept *this* frame's fresh mouse.
++            g_yawDebt = 0.0f;
+             g_prevTurn = 0.0f;
+-            return;
+         }
++        const KzMouseDelta d = kzInputTakeMouseDelta();
++        const bool mouseMotion = d.dx != 0.0f || d.dy != 0.0f;
++        if (g_log && mouseMotion)
++            std::printf("[kz-aim] mouse dx=%.1f dy=%.1f taken since=%.3f turnSpeed=%.4f (ctl %08x +0x190=%.4f zoom=%.3f) dt=%.5f path=turn-value\n",
++                        d.dx, d.dy, since, turnSpeed, ctl, rdf(rdram, ctl + 0x190), zoom, dt);
++        if (!mouseMotion && longGap)
++            return;
+         // The second step of last frame's command happens in this frame, with this frame's dt.
+         g_yawDebt -= g_prevTurn * turnSpeed * dt;
+         // Mouse right turns right: heading decreases (stick right gives a negative turn value). Mouse down is +dy and
+         // looking up is a positive pitch delta. Zoomed, both scale with the zoom factor like the stick does.
+-        const float scale = kRadPerCount / std::max(zoom, 1.0f);
++        // Axis scales (yaw/pitch) are applied in kz_input; here both axes share the same rad/count.
++        const float zoomDiv = std::max(zoom > 0.01f ? zoom : 1.0f, 1.0f);
++        const float scale = kRadPerCount / zoomDiv;
+         g_yawDebt += -d.dx * scale;
+         g_pendingPitch = -d.dy * scale;
+         if (std::fabs(g_yawDebt) < 1e-7f && g_prevTurn == 0.0f)
+         {
+             g_yawDebt = 0.0f;
++            // Pitch-only: still scrub stick look so a muted pad cannot fight ApplyLook pitch.
++            if (g_pendingPitch != 0.0f && kzInputUsingKeyboardMouse())
++            {
++                wrf(rdram, ctrl + 0x3C, 0.0f);
++                wrf(rdram, ctrl + 0xA8, 0.0f);
++                wrf(rdram, ctrl + 0xAC, 0.0f);
++                wrf(rdram, ctrl + 0xBC, 0.0f);
++            }
+             return;
+         }
+         g_mouseRate = g_yawDebt / (2.0f * turnSpeed * dt);
+         g_yawDebt -= g_mouseRate * turnSpeed * dt; // first step, this frame
+         g_prevTurn = g_mouseRate;
+-        wrf(rdram, ctrl + 0x3C, rdf(rdram, ctrl + 0x3C) + g_mouseRate);
++        // Scrub guest stick look (clamp±1 / stick^3 residue + lookAccel accum) THEN write uncapped mouse turn.
++        // Order matters: clear before write (never write then scrub). Body path: heading += turn * T * dt with
++        // turn = ctrl+0x3C; look rate copy at ctrl+0xA8. Not ctl+0x78 (heading poke does not drive walking cam).
++        wrf(rdram, ctrl + 0x3C, 0.0f);
++        wrf(rdram, ctrl + 0xA8, 0.0f);
++        wrf(rdram, ctrl + 0xAC, 0.0f);
++        wrf(rdram, ctrl + 0xBC, 0.0f);
++        wrf(rdram, ctrl + 0x3C, g_mouseRate);
++        wrf(rdram, ctrl + 0xA8, g_mouseRate);
++        if (g_log && (mouseMotion || std::fabs(g_mouseRate) > 0.01f))
++            std::printf("[kz-aim] WRITE turn3C=A8=%+0.4f debt=%.5f pitchPending=%.5f\n", g_mouseRate, g_yawDebt, g_pendingPitch);
++        if (g_log && std::fabs(d.dx) >= 200.0f)
++            std::printf("[kz-aim] LARGE flick |dx|=%.1f -> turn %+0.4f (uncapped; stick fields scrubbed)\n", d.dx, g_mouseRate);
+     }
+ 
+     void applyLook(uint8_t *rdram, R5900Context *ctx, PS2Runtime *rt)
+@@ -320,20 +358,36 @@ namespace
+         const float mousePitch = g_pendingPitch;
+         g_pendingPitch = 0.0f;
+ 
+-        // Keyboard/mouse: no camera lag or idle sway (the view follows the mouse 1:1). Pad play keeps them.
++        // Keyboard/mouse: no camera lag or idle sway (view follows the mouse 1:1). Pad play keeps them.
++        // kzInputUsingKeyboardMouse() includes a grace window so connected-pad stick drift cannot flip the flag mid-flick
++        // and re-enable lag / scope reticle clamp (soft trail bubble).
+         const uint32_t lagFlag = (g_player + 0x16Cu) & 0x01FFFFFFu;
+         const bool kbm = kzInputUsingKeyboardMouse();
+         const uint8_t savedFlag = rdram[lagFlag];
+         if (kbm)
++        {
+             rdram[lagFlag] = 0;
++            wrf(rdram, g_player + 0x2A8, 0.0f);
++            wrf(rdram, g_player + 0x2AC, 0.0f);
++            // Reticle soft-window offsets (scope block uses +0x164/+0x168). Keep them zero so a missed mode-swap
++            // cannot resurrect the 45%-FOV free zone vs clamped body turn.
++            wrf(rdram, g_player + 0x164, 0.0f);
++            wrf(rdram, g_player + 0x168, 0.0f);
++            // Re-assert uncapped turn in case something between ctrlUpdate and ApplyLook scrubbed ctrl+0x3C.
++            if (std::fabs(g_mouseRate) > 1e-8f && g_ctrl != 0u)
++            {
++                wrf(rdram, g_ctrl + 0x3C, g_mouseRate);
++                wrf(rdram, g_ctrl + 0xA8, g_mouseRate);
++            }
++        }
+         if (g_log)
+         {
+             static int n = 0;
+             if ((++n % 3) == 0 || g_mouseRate != 0.0f || mousePitch != 0.0f)
+-                std::printf("[kz-aim] ctrlDt=%.5f dt=%.5f mouseTurn=%.3f debt=%.5f dPitch=%.4f pitch=%.4f\n", g_ctrlDt, dt,
+-                            g_mouseRate, g_yawDebt, ctx->f[14], rdf(rdram, g_player + 0x14C));
+-            // KZ_AIM_LOG=2: the character controller's transform (player+0x31C, matrix at +0x50) and mode (+0x454),
+-            // to measure the real heading change of a turn.
++                std::printf("[kz-aim] ctrlDt=%.5f dt=%.5f mouseTurn=%.3f debt=%.5f dPitch=%.4f pitch=%.4f turn3C=%.4f rateA8=%.4f\n",
++                            g_ctrlDt, dt, g_mouseRate, g_yawDebt, ctx->f[14], rdf(rdram, g_player + 0x14C),
++                            rdf(rdram, g_ctrl + 0x3C), rate);
++            // KZ_AIM_LOG=2: the character controller's transform (player+0x31C, matrix at +0x50) and mode (+0x454).
+             static const bool matrix = std::getenv("KZ_AIM_LOG") && std::getenv("KZ_AIM_LOG")[0] == '2';
+             if (matrix)
+             {
+@@ -352,8 +406,8 @@ namespace
+         // (reticle offsets are then written as 0 and the turn value passes through like unzoomed), and the real mode is
+         // put back at the next call it makes after the block (0x218710). The swap is made before ApplyLook, not after it:
+         // when the guest yields inside ApplyLook this wrapper returns early and the rest of the update runs without it, so
+-        // a swap after the call was skipped for that frame (reticle offset back for a frame under load). ApplyLook itself
+-        // reads the mode only to choose "no camera lag", which the cleared lag flag above already selects with the mouse.
++        // a swap after the call was skipped for that frame. ApplyLook itself reads the mode only to choose "no camera lag",
++        // which the cleared lag flag above already selects with the mouse.
+         static const bool fix = !(std::getenv("KZ_SCOPE_FIX") && std::getenv("KZ_SCOPE_FIX")[0] == '0');
+         if (fix && kbm)
+         {
+@@ -366,8 +420,16 @@ namespace
+         }
+         g_origApplyLook(rdram, ctx, rt);
+         if (kbm)
++        {
++            // Zero again after ApplyLook: guest may have written lag/reticle; also stops kz_timefix's post-ApplyLook
++            // lag decay from amplifying residual trail once the flag is restored.
++            wrf(rdram, g_player + 0x2A8, 0.0f);
++            wrf(rdram, g_player + 0x2AC, 0.0f);
++            wrf(rdram, g_player + 0x164, 0.0f);
++            wrf(rdram, g_player + 0x168, 0.0f);
+             rdram[lagFlag] = savedFlag;
+         }
++    }
+ 
+     // First call after the scope block of the player update: put aim mode 2 back (see applyLook).
+     void afterLook(uint8_t *rdram, R5900Context *ctx, PS2Runtime *rt)
+@@ -383,6 +445,7 @@ namespace
+     void pitchAutoCentre(uint8_t *rdram, R5900Context *ctx, PS2Runtime *rt)
+     {
+         // With keyboard/mouse the player holds pitch with the mouse; the pad assist would drag the view to the horizon.
++        // Grace window inside kzInputUsingKeyboardMouse() covers stick-drift flips during a flick.
+         if (ctx->pc == kzAddrs().pitchAutoCentre && kzInputUsingKeyboardMouse())
+         {
+             ctx->pc = getRegU32(ctx, 31);
+diff --git a/src/kz_aim.h b/src/kz_aim.h
+index 07d5169..baf6b00 100644
+--- a/src/kz_aim.h
++++ b/src/kz_aim.h
+@@ -1,7 +1,7 @@
+ #pragma once
+ 
+-// Mouse aim as an engine patch: raw mouse motion is added to the local player's yaw/pitch deltas inside the game's own
+-// player update, so it is 1:1 with no stick acceleration, deadzone or turn-rate cap. See docs/findings.md "Mouse aim".
++// Mouse aim as an engine patch: raw mouse counts become uncapped turn values on ctrl+0x3C (body heading path) and
++// pitch deltas on ApplyLook — not stick ±1 / stick^3 / lookAccel. Wide flicks stay linear × sens. See docs/findings.md.
+ 
+ class PS2Runtime;
+ 
+diff --git a/src/kz_audio.cpp b/src/kz_audio.cpp
+index 89da5ce..553e64e 100644
+--- a/src/kz_audio.cpp
++++ b/src/kz_audio.cpp
+@@ -24,8 +24,11 @@
+ namespace
+ {
+     constexpr uint32_t kRate = 48000;
+-    constexpr uint32_t kDefaultTargetMs = 120;
+-    constexpr uint32_t kDefaultHighMs = 320;
++    // Larger default reserve: Vulkan+FSR / heavy D3D12 present paths starve the SDL callback and the old 120 ms
++    // (then 180 ms) target still underran under remastered load → crackling / "audio rovinato". 240/500 keeps
++    // stereo shared-mode default-device output stable (no WASAPI exclusive, no Windows spatial remix).
++    constexpr uint32_t kDefaultTargetMs = 240;
++    constexpr uint32_t kDefaultHighMs = 500;
+     uint32_t g_targetFrames = kRate * kDefaultTargetMs / 1000;
+     uint32_t g_highFrames = kRate * kDefaultHighMs / 1000;
+ 
+@@ -423,6 +426,10 @@ namespace
+             std::cerr << "[kz_audio] SDL audio init failed: " << SDL_GetError() << std::endl;
+             return false;
+         }
++        // Shared stereo playback only. Exclusive mode / spatial (Windows Sonic, etc.) warps or starves the
++        // remastered present path; force a larger device period so the callback is not late every hitch.
++        SDL_SetHint(SDL_HINT_AUDIO_DEVICE_SAMPLE_FRAMES, "2048");
++        SDL_SetHint(SDL_HINT_AUDIO_CHANNELS, "2");
+         const SDL_AudioSpec spec{SDL_AUDIO_S16, 2, static_cast<int>(kRate)};
+         g_stream = SDL_OpenAudioDeviceStream(SDL_AUDIO_DEVICE_DEFAULT_PLAYBACK, &spec, feed, nullptr);
+         if (!g_stream)
+@@ -501,9 +508,10 @@ namespace
+         const double wall = g_spuAtT0 + std::chrono::duration<double>(now - g_paceT0).count() * kIopHz;
+         const double ahead = (g_spu - wall) / kIopHz; // seconds the SPU2 is ahead of real time
+         g_paceAhead = ahead;
+-        // Aim to remove the error over ~2 s; limit to [0.8, 1.0] and smooth the change.
+-        const double desired = std::clamp(1.0 - ahead / 2.0, 0.8, 1.0);
+-        g_factor += (desired - g_factor) * 0.25;
++        // Aim to remove the error over ~2 s. Keep the factor close to 1.0 so remastered GPU hitches
++        // do not warble pitch ("audio rovinato"); underruns are handled by the larger feed reserve.
++        const double desired = std::clamp(1.0 - ahead / 2.0, 0.92, 1.0);
++        g_factor += (desired - g_factor) * 0.12;
+         if (ahead < -0.25) // the IOP fell behind real time (stall): do not try to catch up later
+             g_spuAtT0 -= (-ahead - 0.25) * kIopHz;
+     }
+@@ -591,22 +599,25 @@ bool kzAudioInstall(bool outputDevice)
+     uint32_t highMs = kDefaultHighMs;
+     if (const char *buffer = std::getenv("KZ_AUDIO_BUFFER_MS"); buffer && *buffer)
+     {
+-        targetMs = static_cast<uint32_t>(std::clamp(std::atoi(buffer), 10, 400));
+-        highMs = std::min<uint32_t>(480, targetMs + 200);
++        targetMs = static_cast<uint32_t>(std::clamp(std::atoi(buffer), 10, 500));
++        highMs = std::min<uint32_t>(600, targetMs + 260);
+     }
+     if (const char *high = std::getenv("KZ_AUDIO_HIGH_MS"); high && *high)
+-        highMs = static_cast<uint32_t>(std::clamp(std::atoi(high), static_cast<int>(targetMs + 10), 480));
++        highMs = static_cast<uint32_t>(std::clamp(std::atoi(high), static_cast<int>(targetMs + 10), 600));
+     g_targetFrames = kRate * targetMs / 1000;
+     g_highFrames = kRate * highMs / 1000;
+     if (targetMs != kDefaultTargetMs || highMs != kDefaultHighMs)
+         std::cout << "[kz_audio] diagnostic reserve " << targetMs << " ms, high water " << highMs << " ms" << std::endl;
++    else
++        std::cout << "[kz_audio] reserve " << targetMs << " ms, high water " << highMs
++                  << " ms (shared stereo default device)" << std::endl;
+ 
+     KzSpu2Config cfg;
+     cfg.irq = onIrq;
+     cfg.dmaComplete = onDmaComplete;
+     cfg.samples = onSamples;
+     cfg.log = onLog;
+-    cfg.ringFrames = kRate / 2; // 500 ms
++    cfg.ringFrames = kRate * 3 / 4; // 750 ms — headroom above the 240/500 ms feed targets
+     if (!kzspu2Init(cfg))
+     {
+         std::cerr << "[kz_audio] kzspu2Init failed" << std::endl;
+diff --git a/src/kz_audio.h b/src/kz_audio.h
+index 3f11267..01c8605 100644
+--- a/src/kz_audio.h
++++ b/src/kz_audio.h
+@@ -9,8 +9,8 @@
+ //   KZ_AUDIO_DEVICE=0|1   force the output device off/on (default: on, except with PS2X_HEADLESS=1)
+ //   KZ_AUDIO_WAV=<path>   also write the mixed output (before master volume) to a 48 kHz stereo WAV
+ //   KZ_AUDIO_DIAG=<path>  write schema-1 SPU2/ring/SDL callback diagnostics as CSV
+-//   KZ_AUDIO_BUFFER_MS=n  diagnostic initial/reserve target (10..400 ms; default 120)
+-//   KZ_AUDIO_HIGH_MS=n    diagnostic high-water threshold (above reserve, up to 480 ms; default 320)
++//   KZ_AUDIO_BUFFER_MS=n  diagnostic initial/reserve target (10..500 ms; default 240)
++//   KZ_AUDIO_HIGH_MS=n    diagnostic high-water threshold (above reserve, up to 600 ms; default 500)
+ //   KZ_AUDIO_STATS=<sec>  print level/timing stats every <sec> seconds (default 5 when KZ_AUDIO_WAV is set)
+ //   KZ_AUDIO_PACE=0       no real-time pacing of the SPU2 clock (see kz_audio.cpp "pacing")
+ //   KZ_AUDIO_TRACE=<n>    log the first n SPU2 register writes plus every KON/KOFF/ATTR write, DMA and IRQ
+diff --git a/src/kz_config.cpp b/src/kz_config.cpp
+index 6fa5285..db11d9f 100644
+--- a/src/kz_config.cpp
++++ b/src/kz_config.cpp
+@@ -534,6 +534,8 @@ namespace
+         c.weaponFov =
+             reader.numberWithAlias("Graphics", "WeaponFieldOfView", "WeaponFov", c.weaponFov, 0.0f, 180.0f);
+         c.mouseSensitivity = reader.number("Input", "MouseSensitivity", c.mouseSensitivity, 0.05f, 20.0f);
++        c.mouseYawScale = reader.number("Input", "MouseYawScale", c.mouseYawScale, 0.05f, 5.0f);
++        c.mousePitchScale = reader.number("Input", "MousePitchScale", c.mousePitchScale, 0.05f, 5.0f);
+         c.invertY = reader.boolean("Input", "InvertY", c.invertY);
+         c.rawMouse = reader.boolean("Input", "RawMouse", c.rawMouse);
+         c.holdAim = reader.enumeration("Input", "AimMode", AimMode::Hold, kAimModes) == AimMode::Hold;
+@@ -670,7 +672,9 @@ namespace
+           << "\nLodScale=" << c.lodScale << "\nFieldOfView=" << c.fov
+           << "\nWeaponFieldOfView=" << c.weaponFov << '\n';
+         writeExtras("Graphics", false);
+-        o << "\n[Input]\nMouseSensitivity=" << c.mouseSensitivity << "\nInvertY=" << (c.invertY ? 1 : 0)
++        o << "\n[Input]\nMouseSensitivity=" << c.mouseSensitivity
++          << "\nMouseYawScale=" << c.mouseYawScale << "\nMousePitchScale=" << c.mousePitchScale
++          << "\nInvertY=" << (c.invertY ? 1 : 0)
+           << "\nRawMouse=" << (c.rawMouse ? 1 : 0) << "\nAimMode=" << (c.holdAim ? "Hold" : "Toggle")
+           << "\nSprintMode=" << (c.toggleSprint ? "Toggle" : "Hold")
+           << "\nStickDeadzone=" << c.stickDeadzone << "\nStickRange=" << c.stickRange
+@@ -742,7 +746,8 @@ namespace
+                a.noiseFilter == b.noiseFilter && a.motionBlur == b.motionBlur && a.glow == b.glow &&
+                a.lensBlur == b.lensBlur && a.renderDistance == b.renderDistance && a.lodScale == b.lodScale &&
+                a.fov == b.fov && a.weaponFov == b.weaponFov &&
+-               a.mouseSensitivity == b.mouseSensitivity && a.invertY == b.invertY && a.rawMouse == b.rawMouse &&
++               a.mouseSensitivity == b.mouseSensitivity && a.mouseYawScale == b.mouseYawScale &&
++               a.mousePitchScale == b.mousePitchScale && a.invertY == b.invertY && a.rawMouse == b.rawMouse &&
+                a.holdAim == b.holdAim && a.toggleSprint == b.toggleSprint &&
+                a.stickDeadzone == b.stickDeadzone && a.stickRange == b.stickRange &&
+                a.buttonPrompts == b.buttonPrompts && a.controllerGlyphs == b.controllerGlyphs &&
+@@ -884,7 +889,7 @@ int kzConfigSelfTest()
+         "[Graphics]\nRenderer=d3d12\nUpscale=0\nAspect=16:9\nAnisotropy=16\nMipmapping=ps2\nFXAA=0\nSMAA=1\n"
+         "SmaaThreshold=0.2\nTextureReplacement=1\nBilinear=1\nSharpScaling=1\nSharpen=30\n"
+         "NoiseFilter=0\nMotionBlur=0\nGlow=0\nLensBlur=0\nRenderDistance=1\nLodScale=1\n\n"
+-        "[Input]\nMouseSensitivity=1\nInvertY=0\nRawMouse=1\nAimMode=Hold\nSprintMode=Hold\n"
++        "[Input]\nMouseSensitivity=3\nMouseYawScale=0.85\nMousePitchScale=1.7\nInvertY=0\nRawMouse=1\nAimMode=Hold\nSprintMode=Hold\n"
+         "StickDeadzone=0.15\nStickRange=1.33\n\n"
+         "[Audio]\nMasterVolume=100\n\n"
+         "[Game]\nSkipIntro=0\n\n"
+diff --git a/src/kz_config.h b/src/kz_config.h
+index 335f92a..12c40d0 100644
+--- a/src/kz_config.h
++++ b/src/kz_config.h
+@@ -92,9 +92,13 @@ struct KzConfig
+     float weaponFov = 0.0f;      // 0 = native; otherwise first-person weapon horizontal degrees
+ 
+     // Input
+-    float mouseSensitivity = 1.0f;
++    float mouseSensitivity = 3.0f;
++    // Asymmetric look multipliers on top of MouseSensitivity (kz_input). Pitch usually needs >1 so vertical
++    // tracking matches yaw; yaw <1 calms small flicks at centre without a global sens bump.
++    float mouseYawScale = 0.85f;
++    float mousePitchScale = 1.70f;
+     bool invertY = false;
+-    bool rawMouse = true;
++    bool rawMouse = true; // when true: relative motion is unscaled (no OS accel curve)
+     bool holdAim = true;     // hold the zoom key to aim (the game's own zoom is a toggle)
+     bool toggleSprint = false; // press sprint once to keep sprinting (the original is hold-to-sprint)
+     float stickDeadzone = 0.15f;
+diff --git a/src/kz_input.cpp b/src/kz_input.cpp
+index 6e84e25..a9912db 100644
+--- a/src/kz_input.cpp
++++ b/src/kz_input.cpp
+@@ -115,9 +115,12 @@ namespace
+         std::array<bool, 8> mouseButtons{};
+         uint64_t wheelUpUntil = 0;
+         uint64_t wheelDownUntil = 0;
+-        float mouseDx = 0.0f; // raw counts since last take
++        float mouseDx = 0.0f; // scaled counts since last take (aim patch)
+         float mouseDy = 0.0f;
++        float eventRawDx = 0.0f; // unscaled xrel summed from MOTION (fallback if relative poll is empty)
++        float eventRawDy = 0.0f;
+         bool usingKbm = true; // last device with activity was keyboard/mouse (vs gamepad)
++        uint64_t kbmUntil = 0; // SDL ticks: mouse/key activity keeps KBM preferred until then (blocks stick-drift flips)
+         bool kbmSeen = false; // any keyboard/mouse input has happened yet
+         float stickMouseDx = 0.0f; // counts since last pad read (right-stick fallback)
+         float stickMouseDy = 0.0f;
+@@ -669,6 +672,12 @@ namespace
+         float gamepadLx = 0.0f, gamepadLy = 0.0f, gamepadRx = 0.0f, gamepadRy = 0.0f;
+         stickToPs2(s.lx, s.ly, config.stickDeadzone, config.stickRange, gamepadLx, gamepadLy);
+         stickToPs2(s.rx, s.ry, config.stickDeadzone, config.stickRange, gamepadRx, gamepadRy);
++        // While keyboard/mouse owns aim (incl. long grace after any relative mouse motion), mute pad look.
++        // Stick^3 + lookAccel + clamp±1 would otherwise turn a wide flick into max stick rate ("joypad feel").
++        // Do NOT key off aimPatchActive: that patch is installed for everyone; pad-only players still need RX/RY.
++        const bool kbmOwnsLook = s.usingKbm || SDL_GetTicks() < s.kbmUntil;
++        if (kbmOwnsLook)
++            gamepadRx = gamepadRy = 0.0f;
+         lx += gamepadLx;
+         ly += gamepadLy;
+         float rx = gamepadRx + mx;
+@@ -676,6 +685,7 @@ namespace
+         if (!s.aimPatchActive)
+         {
+             // Fallback until the engine aim patch is active: mouse counts per pad read -> right stick deflection.
++            // Must run even when usingKbm starts true (default) — otherwise pre-gameplay mouse look is dead.
+             constexpr float kCountsForFullDeflection = 12.0f;
+             rx += s.stickMouseDx / kCountsForFullDeflection;
+             ry += s.stickMouseDy / kCountsForFullDeflection;
+@@ -758,7 +768,17 @@ void kzInputSetCaptured(bool captured)
+ {
+     State &s = state();
+     std::lock_guard<std::mutex> lock(s.mutex);
++    // Idempotent: the main loop re-asserts capture every focused frame. Flushing relative x_accu on every
++    // true→true call ate mouse deltas and left look dead while keyboard arrows (stick path) still worked.
++    if (s.captured == captured)
++        return;
+     setCapturedLocked(s, captured);
++    // Flush SDL relative accumulators on capture *edges* only so the first poll after focus gain is not a hitch,
++    // and so a focus-loss does not leave stale x_accu for the next TakeMouseDelta.
++    float discardX = 0.0f, discardY = 0.0f;
++    SDL_GetRelativeMouseState(&discardX, &discardY);
++    if (!captured)
++        s.mouseDx = s.mouseDy = s.eventRawDx = s.eventRawDy = 0.0f;
+ }
+ 
+ void kzInputSetTextEntryActive()
+@@ -910,6 +930,7 @@ void kzInputOnEvent(const SDL_Event &e)
+                 queueWeaponSteps(s, SourceKind::Key, e.key.scancode);
+         }
+         s.usingKbm = true;
++        s.kbmUntil = SDL_GetTicks() + 500;
+         s.kbmSeen = true;
+         break;
+     case SDL_EVENT_MOUSE_BUTTON_DOWN:
+@@ -919,6 +940,7 @@ void kzInputOnEvent(const SDL_Event &e)
+         if (e.type == SDL_EVENT_MOUSE_BUTTON_DOWN)
+             queueWeaponSteps(s, SourceKind::MouseButton, e.button.button);
+         s.usingKbm = true;
++        s.kbmUntil = SDL_GetTicks() + 500;
+         s.kbmSeen = true;
+         break;
+     case SDL_EVENT_MOUSE_WHEEL:
+@@ -932,18 +954,21 @@ void kzInputOnEvent(const SDL_Event &e)
+             s.wheelDownUntil = SDL_GetTicks() + kWheelPulseMs;
+             queueWeaponSteps(s, SourceKind::WheelDown, 0);
+         }
++        s.usingKbm = true;
++        s.kbmUntil = SDL_GetTicks() + 500;
++        s.kbmSeen = true;
+         break;
+     case SDL_EVENT_MOUSE_MOTION:
+-        if (s.captured)
+-        {
+-            const KzConfig &cfg = kzConfig();
+-            const float dx = e.motion.xrel * cfg.mouseSensitivity;
+-            const float dy = e.motion.yrel * cfg.mouseSensitivity * (cfg.invertY ? -1.0f : 1.0f);
+-            s.mouseDx += dx;
+-            s.mouseDy += dy;
+-            s.stickMouseDx += dx;
+-            s.stickMouseDy += dy;
++        // Do NOT scale into mouseDx here. SDL3 relative mode often both posts MOTION and fills x_accu;
++        // kzInputPoll reads GetRelativeMouseState (preferred) and falls back to these raw sums once —
++        // adding scaled deltas in both places double-counted and made diagnosis look like a "dead" path
++        // when combined with aim-side drop-on-dt0 (samples eaten, arrows still on stick).
++        if (s.captured && (e.motion.xrel != 0.0f || e.motion.yrel != 0.0f))
++        {
++            s.eventRawDx += e.motion.xrel;
++            s.eventRawDy += e.motion.yrel;
+             s.usingKbm = true;
++            s.kbmUntil = SDL_GetTicks() + 2500;
+             s.kbmSeen = true;
+         }
+         break;
+@@ -978,6 +1003,48 @@ void kzInputPoll()
+     State &s = state();
+     std::lock_guard<std::mutex> lock(s.mutex);
+     applyRumbleLocked(s, SDL_GetTicks());
++
++    // Relative mouse must be polled on the main thread (SDL rule) and must run even with no gamepad —
++    // previously this function returned before any mouse work when no controller was connected.
++    if (s.captured)
++    {
++        float rx = 0.0f, ry = 0.0f;
++        SDL_GetRelativeMouseState(&rx, &ry);
++        // Prefer x_accu (relative poll). If empty, use MOTION xrel sums from this pump (some backends).
++        if (rx == 0.0f && ry == 0.0f)
++        {
++            rx = s.eventRawDx;
++            ry = s.eventRawDy;
++        }
++        s.eventRawDx = s.eventRawDy = 0.0f;
++        if (rx != 0.0f || ry != 0.0f)
++        {
++            const KzConfig &cfg = kzConfig();
++            // Linear KBM: counts = delta × sens × axis scale only (no stick^3 / lookAccel).
++            const float dx = rx * cfg.mouseSensitivity * cfg.mouseYawScale;
++            const float dy = ry * cfg.mouseSensitivity * cfg.mousePitchScale * (cfg.invertY ? -1.0f : 1.0f);
++            s.mouseDx += dx;
++            s.mouseDy += dy;
++            // Stick fallback while the engine aim patch is inactive (menus / pre-player). Always feed it —
++            // usingKbm defaults true, so gating on !usingKbm left mouse look dead until a pad was used.
++            if (!s.aimPatchActive)
++            {
++                s.stickMouseDx += dx;
++                s.stickMouseDy += dy;
++            }
++            s.usingKbm = true;
++            s.kbmUntil = SDL_GetTicks() + 2500;
++            s.kbmSeen = true;
++            static int s_mousePollLog = 0;
++            if (std::getenv("KZ_AIM_LOG") && s_mousePollLog < 40)
++            {
++                ++s_mousePollLog;
++                std::printf("[kz-input] relative poll dx=%.2f dy=%.2f (scaled %.1f,%.1f) captured=1 aimPatch=%d\n", rx, ry, dx, dy,
++                            s.aimPatchActive ? 1 : 0);
++            }
++        }
++    }
++
+     s.padButtons = 0;
+     s.lx = s.ly = s.rx = s.ry = s.l2 = s.r2 = 0.0f;
+     SDL_Gamepad *g = s.gamepad;
+@@ -1007,7 +1074,15 @@ void kzInputPoll()
+     s.ry = axis(SDL_GAMEPAD_AXIS_RIGHTY);
+     s.l2 = axis(SDL_GAMEPAD_AXIS_LEFT_TRIGGER);
+     s.r2 = axis(SDL_GAMEPAD_AXIS_RIGHT_TRIGGER);
+-    if (s.padButtons || std::fabs(s.rx) > 0.3f || std::fabs(s.ry) > 0.3f || std::fabs(s.lx) > 0.3f || std::fabs(s.ly) > 0.3f)
++    // Only flip away from keyboard/mouse on intentional pad activity. Stick *drift* on a connected idle pad used to
++    // clear usingKbm every poll, which re-enabled camera lag + scope turn clamp while the mouse was aiming (wide
++    // sweeps felt soft-capped). Require a clearer deflection than the deadzone noise floor, and never flip during the
++    // short KBM grace window after mouse/key activity.
++    constexpr float kPadActivity = 0.55f;
++    if (SDL_GetTicks() < s.kbmUntil)
++        return;
++    if (s.padButtons || std::fabs(s.rx) > kPadActivity || std::fabs(s.ry) > kPadActivity ||
++        std::fabs(s.lx) > kPadActivity || std::fabs(s.ly) > kPadActivity)
+         s.usingKbm = false;
+ }
+ 
+@@ -1015,7 +1090,7 @@ bool kzInputUsingKeyboardMouse()
+ {
+     State &s = state();
+     std::lock_guard<std::mutex> lock(s.mutex);
+-    return s.usingKbm;
++    return s.usingKbm || SDL_GetTicks() < s.kbmUntil;
+ }
+ 
+ KzControllerGlyphFamily kzInputControllerGlyphFamily()
+@@ -1071,7 +1146,9 @@ KzMouseDelta kzInputTakeMouseDelta()
+             if ((e.axis == 5 || e.axis == 6) && !e.fired && t >= scriptEventStart(e))
+             {
+                 e.fired = true;
+-                (e.axis == 5 ? d.dx : d.dy) += e.value * cfg.mouseSensitivity * (e.axis == 6 && cfg.invertY ? -1.0f : 1.0f);
++                const float axisScale = (e.axis == 5) ? cfg.mouseYawScale : cfg.mousePitchScale;
++                (e.axis == 5 ? d.dx : d.dy) +=
++                    e.value * cfg.mouseSensitivity * axisScale * (e.axis == 6 && cfg.invertY ? -1.0f : 1.0f);
+             }
+     }
+     return d;
+diff --git a/src/kz_launcher.cpp b/src/kz_launcher.cpp
+index fd71186..ce662b6 100644
+--- a/src/kz_launcher.cpp
++++ b/src/kz_launcher.cpp
+@@ -758,8 +758,12 @@ namespace
+                     section("Mouse");
+                     if (beginRows("mouse"))
+                     {
+-                        row("Sensitivity", "1.0 = 0.05 degrees per mouse count, same on both axes.");
++                        row("Sensitivity", "1.0 = 0.05 degrees per mouse count. Axis scales below multiply this.");
+                         ImGui::SliderFloat("##sens", &cfg.mouseSensitivity, 0.1f, 10.0f, "%.2f", ImGuiSliderFlags_Logarithmic);
++                        row("Yaw scale", "Horizontal multiplier. Slightly below 1 calms centre flicks.");
++                        ImGui::SliderFloat("##yawscale", &cfg.mouseYawScale, 0.05f, 5.0f, "%.2f");
++                        row("Pitch scale", "Vertical multiplier. Above 1 speeds look up/down without raising global sens.");
++                        ImGui::SliderFloat("##pitchscale", &cfg.mousePitchScale, 0.05f, 5.0f, "%.2f");
+                         toggleRow("Invert vertical look", nullptr, cfg.invertY);
+                         toggleRow("Aim", "Hold the zoom button to aim: right mouse button, or R3 on a controller.", cfg.holdAim, "Hold to aim", "Press to toggle (as on PS2)");
+                         toggleRow("Sprint", "Left Shift / L3. Toggle: press once, sprint stops when you stop moving or press again. Also applies to controllers.",
+diff --git a/src/kz_main.cpp b/src/kz_main.cpp
+index b7d8ab3..be23c00 100644
+--- a/src/kz_main.cpp
++++ b/src/kz_main.cpp
+@@ -364,6 +364,17 @@ int main(int argc, char *argv[])
+             }
+             nativeWindow = kzNativeWindow(window);
+             SDL_GetWindowSizeInPixels(window, &winW, &winH);
++            // Always force unscaled relative motion. SYSTEM_SCALE=1 applies the Windows pointer curve
++            // ("Enhance pointer precision") and feels like a free bubble at centre then sluggish sides —
++            // exactly the soft-cap users report. RawMouse=0 must never re-enable that path.
++            // Hints must stick before relative mode; grab keeps focus on borderless so FOCUS_LOST cannot
++            // permanently kill mouse look (arrows via stick path would still work).
++            SDL_SetHint(SDL_HINT_MOUSE_RELATIVE_SYSTEM_SCALE, "0");
++            SDL_SetHint(SDL_HINT_MOUSE_RELATIVE_SPEED_SCALE, "1");
++            if (!cfg.rawMouse)
++                std::printf("[kz] RawMouse=0 in ini ignored for OS scale (forced linear relative mouse)\n");
++            SDL_RaiseWindow(window);
++            SDL_SetWindowMouseGrab(window, true);
+             SDL_SetWindowRelativeMouseMode(window, true);
+             kzInputSetCaptured(true);
+         }
+@@ -591,6 +602,7 @@ int main(int argc, char *argv[])
+                     case SDL_EVENT_WINDOW_FOCUS_LOST:
+                         focused = false;
+                         SDL_SetWindowRelativeMouseMode(window, false);
++                        SDL_SetWindowMouseGrab(window, false);
+                         kzInputSetCaptured(false);
+                         break;
+                     case SDL_EVENT_WINDOW_FOCUS_GAINED:
+@@ -598,6 +610,7 @@ int main(int argc, char *argv[])
+                         if (!focused || !SDL_GetWindowRelativeMouseMode(window))
+                         {
+                             focused = true;
++                            SDL_SetWindowMouseGrab(window, true);
+                             SDL_SetWindowRelativeMouseMode(window, true);
+                             kzInputSetCaptured(true);
+                         }
+@@ -606,6 +619,20 @@ int main(int argc, char *argv[])
+                         break;
+                     }
+                 }
++                // Borderless/Vulkan startup often drops a FOCUS_LOST without a matching GAINED until a click.
++                // Re-assert from live window flags every pump so mouse look recovers without requiring a click
++                // (keyboard arrows already worked via the stick path — that asymmetry was the user report).
++                const bool winFocus = (SDL_GetWindowFlags(window) & SDL_WINDOW_INPUT_FOCUS) != 0;
++                if (winFocus)
++                {
++                    focused = true;
++                    if (!SDL_GetWindowRelativeMouseMode(window))
++                    {
++                        SDL_SetWindowMouseGrab(window, true);
++                        SDL_SetWindowRelativeMouseMode(window, true);
++                    }
++                    kzInputSetCaptured(true); // idempotent; does not flush relative accumulators
++                }
+             }
+             kzInputPoll();
+             kzTestingPoll();
+diff --git a/src/kz_timefix.cpp b/src/kz_timefix.cpp
+index 3e2848c..a51ddcf 100644
+--- a/src/kz_timefix.cpp
++++ b/src/kz_timefix.cpp
+@@ -1,6 +1,7 @@
+ #include "kz_timefix.h"
+ 
+ #include "kz_addrs.h"
++#include "kz_input.h"
+ #include "ps2_runtime.h"
+ 
+ #include <algorithm>
+@@ -86,6 +87,12 @@ namespace
+             g_origLookAccel(ram, ctx, rt); // resumed after a yield: not our entry
+             return;
+         }
++        // Keyboard/mouse look writes uncapped turn rates on ctrl+0x3C; never run stick lookAccel (smoothstep → 2x).
++        if (kzInputUsingKeyboardMouse())
++        {
++            ctx->pc = getRegU32(ctx, 31);
++            return;
++        }
+         const uint32_t state = getRegU32(ctx, 5);
+         const uint32_t speedPtr = getRegU32(ctx, 6);
+         const uint32_t flag = getRegU32(ctx, 7);

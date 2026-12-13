@@ -1,0 +1,23 @@
+# Pack lingua launcher — Italiano
+# Formato: chiave=valore   (\n = a capo)
+
+err_no_extended=Cartella PC-Extended mancante:\n
+err_no_exe=Manca killzone.exe in PC-Extended.\n
+err_no_iso=ISO USA (SCUS-97402) mancante.\nUsa la tua copia legale del gioco.\nImposta KILLZONE_ISO, Paths.ISO nell'ini, oppure metti l'ISO in GameRoot\ISO\.\nAtteso:\n
+
+nav_display=Display
+nav_graphics=Graphics
+nav_effects=Effetti
+nav_quality=Qualità
+nav_fov=FOV
+nav_mouse=Mouse / Mira
+nav_audio=Audio / Altro
+nav_note=Solo English\nPC-Extended\n--no-launcher
+
+btn_play=▶  PLAY
+btn_apply=Applica
+btn_folder=Apri cartella
+btn_close=Chiudi
+
+status_iso_ok=●  ISO USA OK  ·  Play → killzone.exe --no-launcher  ·  locked 120 ·  Show=0
+status_iso_missing=●  ISO USA mancante

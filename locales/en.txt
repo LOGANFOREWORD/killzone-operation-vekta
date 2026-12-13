@@ -1,0 +1,23 @@
+# Launcher language pack — English
+# Format: key=value   (\n = newline)
+
+err_no_extended=PC-Extended folder missing:\n
+err_no_exe=killzone.exe missing in PC-Extended.\n
+err_no_iso=USA ISO (SCUS-97402) missing.\nUse your own legal game copy.\nSet KILLZONE_ISO, Paths.ISO in the ini, or place the ISO under GameRoot\ISO\.\nExpected:\n
+
+nav_display=Display
+nav_graphics=Graphics
+nav_effects=Effects
+nav_quality=Quality
+nav_fov=FOV
+nav_mouse=Mouse / Aim
+nav_audio=Audio / Other
+nav_note=English only\nPC-Extended\n--no-launcher
+
+btn_play=▶  PLAY
+btn_apply=Apply
+btn_folder=Open folder
+btn_close=Close
+
+status_iso_ok=●  USA ISO OK  ·  Play → killzone.exe --no-launcher  ·  locked 120 ·  Show=0
+status_iso_missing=●  USA ISO missing

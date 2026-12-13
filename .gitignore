@@ -1,0 +1,71 @@
+# --- Binari / dump / gioco (MAI nel repo) ---
+*.exe
+*.dll
+*.iso
+*.ISO
+*.BIN
+*.CUE
+*.mds
+*.mdf
+FILES*.DAT
+LOADER.ELF
+SCES_*
+SCUS_*
+SYSTEM.CNF
+*.elf
+*.ELF
+
+# Cartelle runtime del titolo
+PC/
+PC-Extended/
+ISO/
+IOP/
+MODULES/
+cache/
+disc/
+mc0/
+mc1/
+textures/
+upscalers/
+generated/
+build/
+dist/
+work/
+
+# Log / prefs locali / backup
+*.log
+*.prev.log
+remastered-prefs.txt
+killzone.ini
+*.bak
+*.bak-*
+backup_*/
+_*_probe/
+_*_verify.png
+_*_test*.png
+_nav_*.txt
+_lang_probe/
+
+# IDE / OS
+.vs/
+.vscode/
+*.user
+*.suo
+Thumbs.db
+Desktop.ini
+.DS_Store
+
+# Build launcher locale (opzionale: l'exe non va su GitHub)
+launcher/Killzone1-Remastered.exe
+launcher/bin/
+launcher/obj/
+
+# Secrets
+.env
+*.pem
+credentials*
+secrets*
+
+# Locales copiate accanto all'exe in build locale
+launcher/locales/
+
