@@ -257,10 +257,10 @@ namespace Killzone1Remastered
             btn1080.Click += (s, e) => { _width.SetValue(1920); _height.SetValue(1080); };
             btn4k.Click += (s, e) => { _width.SetValue(3840); _height.SetValue(2160); };
 
-            _vsync = MkCheck("VSync", Current.VSync, 20, 140, 100);
+            _vsync = MkCheck(Loc.T("label_vsync", "VSync"), Current.VSync, 20, 140, 100);
             _fps = new IntStepper(Current.FpsLimit, 0, 360) { Location = new Point(150, 138) };
-            _showFps = MkCheck("ShowFPS", Current.ShowFps, 320, 140, 110);
-            _framePace = MkCheck("FramePacing", Current.FramePacing, 460, 140, 140);
+            _showFps = MkCheck(Loc.T("label_show_fps", "ShowFPS"), Current.ShowFps, 320, 140, 120);
+            _framePace = MkCheck(Loc.T("label_frame_pacing", "FramePacing"), Current.FramePacing, 460, 140, 150);
 
             _tg = new IntStepper(Current.ThreadedGraphics, -1, 1) { Location = new Point(20, 210) };
             _clearCache = MkCheck(Loc.T("label_clear_vk", "Clear Vulkan cache al Play"), Current.ClearVulkanCache, 200, 212, 300);
@@ -279,18 +279,18 @@ namespace Killzone1Remastered
             btnUi.Click += (s, e) => { Current.ApplyUiSharpProfile(); ReloadFromCurrent(); };
             btnEffects.Click += (s, e) => { Current.ApplyEffectsFullProfile(); ReloadFromCurrent(); };
 
-            card.Controls.Add(MakeMuted("WindowMode", 20, 50));
+            card.Controls.Add(MakeMuted(Loc.T("label_window_mode", "WindowMode"), 20, 50));
             card.Controls.Add(_winMode);
-            card.Controls.Add(MakeMuted("Width", 220, 50));
+            card.Controls.Add(MakeMuted(Loc.T("label_width", "Width"), 220, 50));
             card.Controls.Add(_width);
-            card.Controls.Add(MakeMuted("Height", 380, 50));
+            card.Controls.Add(MakeMuted(Loc.T("label_height", "Height"), 380, 50));
             card.Controls.Add(_height);
             card.Controls.Add(btn1440); card.Controls.Add(btn1080); card.Controls.Add(btn4k);
             card.Controls.Add(_vsync);
-            card.Controls.Add(MakeMuted("FpsLimit", 150, 120));
+            card.Controls.Add(MakeMuted(Loc.T("label_fps_limit", "FpsLimit"), 150, 120));
             card.Controls.Add(_fps);
             card.Controls.Add(_showFps); card.Controls.Add(_framePace);
-            card.Controls.Add(MakeMuted("ThreadedGraphics (-1 / 0 / 1)", 20, 192));
+            card.Controls.Add(MakeMuted(Loc.T("label_threaded_gfx", "ThreadedGraphics (-1 / 0 / 1)"), 20, 192));
             card.Controls.Add(_tg); card.Controls.Add(_clearCache);
             card.Controls.Add(btnUi); card.Controls.Add(btnEffects);
 
@@ -308,9 +308,17 @@ namespace Killzone1Remastered
                 Location = new Point(0, 406), Size = new Size(CardW, 28),
                 ForeColor = Theme.TextMuted, Font = new Font("Segoe UI", 8.5f), BackColor = Theme.Bg
             };
+            var firstCompile = new Label
+            {
+                Text = Loc.T("tip_first_compile",
+                    "Prima visita / hitch lungo: la recomp può compilare codice VU al volo (cache a freddo). Aspetta il primo caricamento; poi KZ_VU_CACHE_MB=256 aiuta le sessioni successive."),
+                Location = new Point(0, 432), Size = new Size(CardW, 28),
+                ForeColor = Theme.TextMuted, Font = new Font("Segoe UI", 8.5f), BackColor = Theme.Bg
+            };
             page.Controls.Add(card);
             page.Controls.Add(hint);
             page.Controls.Add(hitch);
+            page.Controls.Add(firstCompile);
             return page;
         }
 
@@ -331,10 +339,10 @@ namespace Killzone1Remastered
             _upSharp = new IntStepper(Current.UpscalerSharpening, 0, 100) { Location = new Point(540, 166) };
 
             card.Controls.Add(_fsrOff); card.Controls.Add(_fsr1); card.Controls.Add(_fsr3);
-            card.Controls.Add(MakeMuted("Renderer", 20, 148)); card.Controls.Add(_renderer);
-            card.Controls.Add(MakeMuted("Policy", 200, 148)); card.Controls.Add(_policy);
-            card.Controls.Add(MakeMuted("Upscale", 360, 148)); card.Controls.Add(_upscale);
-            card.Controls.Add(MakeMuted("FSR sharp %", 540, 148)); card.Controls.Add(_upSharp);
+            card.Controls.Add(MakeMuted(Loc.T("label_renderer", "Renderer"), 20, 148)); card.Controls.Add(_renderer);
+            card.Controls.Add(MakeMuted(Loc.T("label_policy", "Policy"), 200, 148)); card.Controls.Add(_policy);
+            card.Controls.Add(MakeMuted(Loc.T("label_upscale", "Upscale"), 360, 148)); card.Controls.Add(_upscale);
+            card.Controls.Add(MakeMuted(Loc.T("label_fsr_sharp", "FSR sharp %"), 540, 148)); card.Controls.Add(_upSharp);
 
             var tip = new Label
             {
@@ -356,10 +364,10 @@ namespace Killzone1Remastered
             var card = MakeCard(Loc.T("card_effects", "Effetti post (bloom / grain / blur)"), CardW, 300);
             card.Location = new Point(0, 0);
 
-            _glow = MkCheck("Glow (bloom)", Current.Glow, 20, 58, 160);
-            _lens = MkCheck("LensBlur", Current.LensBlur, 210, 58, 130);
-            _noise = MkCheck("NoiseFilter", Current.NoiseFilter, 370, 58, 140);
-            _motion = MkCheck("MotionBlur", Current.MotionBlur, 540, 58, 140);
+            _glow = MkCheck(Loc.T("label_glow", "Glow (bloom)"), Current.Glow, 20, 58, 160);
+            _lens = MkCheck(Loc.T("label_lens", "LensBlur"), Current.LensBlur, 210, 58, 130);
+            _noise = MkCheck(Loc.T("label_noise", "NoiseFilter"), Current.NoiseFilter, 370, 58, 140);
+            _motion = MkCheck(Loc.T("label_motion", "MotionBlur"), Current.MotionBlur, 540, 58, 140);
 
             var btnFx = new AccentButton
             {
@@ -402,11 +410,11 @@ namespace Killzone1Remastered
             var card = MakeCard(Loc.T("card_quality", "Qualità / AA / texture"), CardW, 300);
             card.Location = new Point(0, 0);
 
-            _sharpScale = MkCheck("SharpScaling", Current.SharpScaling, 20, 58, 150);
-            _bilinear = MkCheck("Bilinear", Current.Bilinear, 190, 58, 120);
-            _fxaa = MkCheck("FXAA", Current.Fxaa, 330, 58, 100);
-            _smaa = MkCheck("SMAA", Current.Smaa, 450, 58, 100);
-            _texRep = MkCheck("TextureReplacement", Current.TextureReplacement, 570, 58, 200);
+            _sharpScale = MkCheck(Loc.T("label_sharp_scaling", "SharpScaling"), Current.SharpScaling, 20, 58, 150);
+            _bilinear = MkCheck(Loc.T("label_bilinear", "Bilinear"), Current.Bilinear, 190, 58, 120);
+            _fxaa = MkCheck(Loc.T("label_fxaa", "FXAA"), Current.Fxaa, 330, 58, 100);
+            _smaa = MkCheck(Loc.T("label_smaa", "SMAA"), Current.Smaa, 450, 58, 100);
+            _texRep = MkCheck(Loc.T("label_tex_rep", "TextureReplacement"), Current.TextureReplacement, 570, 58, 200);
 
             _cas = new IntStepper(Current.Sharpen, 0, 100) { Location = new Point(20, 140) };
             _mip = MakeCombo(220, 142, 140, new[] { "highest", "ps2" }, Current.Mipmapping);
@@ -414,9 +422,9 @@ namespace Killzone1Remastered
 
             card.Controls.Add(_sharpScale); card.Controls.Add(_bilinear); card.Controls.Add(_fxaa);
             card.Controls.Add(_smaa); card.Controls.Add(_texRep);
-            card.Controls.Add(MakeMuted("CAS Sharpen %", 20, 120)); card.Controls.Add(_cas);
-            card.Controls.Add(MakeMuted("Mipmapping", 220, 120)); card.Controls.Add(_mip);
-            card.Controls.Add(MakeMuted("Anisotropy", 400, 120)); card.Controls.Add(_aniso);
+            card.Controls.Add(MakeMuted(Loc.T("label_cas", "CAS Sharpen %"), 20, 120)); card.Controls.Add(_cas);
+            card.Controls.Add(MakeMuted(Loc.T("label_mip", "Mipmapping"), 220, 120)); card.Controls.Add(_mip);
+            card.Controls.Add(MakeMuted(Loc.T("label_aniso", "Anisotropy"), 400, 120)); card.Controls.Add(_aniso);
 
             var tip = new Label
             {
@@ -441,10 +449,10 @@ namespace Killzone1Remastered
             _fov = new IntStepper((int)Current.Fov, 0, 130) { Location = new Point(20, 150) };
             _wfov = new IntStepper((int)Current.WeaponFov, 0, 120) { Location = new Point(240, 150) };
 
-            card.Controls.Add(MakeMuted("RenderDistance", 20, 52)); card.Controls.Add(_rd);
-            card.Controls.Add(MakeMuted("LodScale", 240, 52)); card.Controls.Add(_lod);
-            card.Controls.Add(MakeMuted("FOV (0=default)", 20, 132)); card.Controls.Add(_fov);
-            card.Controls.Add(MakeMuted("WeaponFOV", 240, 132)); card.Controls.Add(_wfov);
+            card.Controls.Add(MakeMuted(Loc.T("label_render_dist", "RenderDistance"), 20, 52)); card.Controls.Add(_rd);
+            card.Controls.Add(MakeMuted(Loc.T("label_lod", "LodScale"), 240, 52)); card.Controls.Add(_lod);
+            card.Controls.Add(MakeMuted(Loc.T("label_fov", "FOV (0=default)"), 20, 132)); card.Controls.Add(_fov);
+            card.Controls.Add(MakeMuted(Loc.T("label_weapon_fov", "WeaponFOV"), 240, 132)); card.Controls.Add(_wfov);
 
             var tip = new Label
             {
@@ -521,8 +529,8 @@ namespace Killzone1Remastered
             card.Location = new Point(0, 0);
 
             _volume = new IntStepper(Current.MasterVolume, 0, 100) { Location = new Point(20, 70) };
-            _skipIntro = MkCheck("SkipIntro", Current.SkipIntro, 220, 72, 130);
-            _skipLogos = MkCheck("SkipLogos", Current.SkipLogos, 380, 72, 130);
+            _skipIntro = MkCheck(Loc.T("label_skip_intro", "SkipIntro"), Current.SkipIntro, 220, 72, 130);
+            _skipLogos = MkCheck(Loc.T("label_skip_logos", "SkipLogos"), Current.SkipLogos, 380, 72, 130);
 
             card.Controls.Add(MakeMuted(Loc.T("label_volume", "Volume %"), 20, 52)); card.Controls.Add(_volume);
             card.Controls.Add(_skipIntro); card.Controls.Add(_skipLogos);

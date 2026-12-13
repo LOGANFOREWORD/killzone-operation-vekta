@@ -1,0 +1,91 @@
+# Topic patch: 03-audio — Killzone Operation Vekta (subset of extended-local-improvements.patch)
+# Apply on UPSTREAM_COMMIT.txt. Prefer unified patch or apply-overlay.ps1 for full set.
+
+diff --git a/src/kz_audio.cpp b/src/kz_audio.cpp
+index 89da5ce..553e64e 100644
+--- a/src/kz_audio.cpp
++++ b/src/kz_audio.cpp
+@@ -24,8 +24,11 @@
+ namespace
+ {
+     constexpr uint32_t kRate = 48000;
+-    constexpr uint32_t kDefaultTargetMs = 120;
+-    constexpr uint32_t kDefaultHighMs = 320;
++    // Larger default reserve: Vulkan+FSR / heavy D3D12 present paths starve the SDL callback and the old 120 ms
++    // (then 180 ms) target still underran under remastered load → crackling / "audio rovinato". 240/500 keeps
++    // stereo shared-mode default-device output stable (no WASAPI exclusive, no Windows spatial remix).
++    constexpr uint32_t kDefaultTargetMs = 240;
++    constexpr uint32_t kDefaultHighMs = 500;
+     uint32_t g_targetFrames = kRate * kDefaultTargetMs / 1000;
+     uint32_t g_highFrames = kRate * kDefaultHighMs / 1000;
+ 
+@@ -423,6 +426,10 @@ namespace
+             std::cerr << "[kz_audio] SDL audio init failed: " << SDL_GetError() << std::endl;
+             return false;
+         }
++        // Shared stereo playback only. Exclusive mode / spatial (Windows Sonic, etc.) warps or starves the
++        // remastered present path; force a larger device period so the callback is not late every hitch.
++        SDL_SetHint(SDL_HINT_AUDIO_DEVICE_SAMPLE_FRAMES, "2048");
++        SDL_SetHint(SDL_HINT_AUDIO_CHANNELS, "2");
+         const SDL_AudioSpec spec{SDL_AUDIO_S16, 2, static_cast<int>(kRate)};
+         g_stream = SDL_OpenAudioDeviceStream(SDL_AUDIO_DEVICE_DEFAULT_PLAYBACK, &spec, feed, nullptr);
+         if (!g_stream)
+@@ -501,9 +508,10 @@ namespace
+         const double wall = g_spuAtT0 + std::chrono::duration<double>(now - g_paceT0).count() * kIopHz;
+         const double ahead = (g_spu - wall) / kIopHz; // seconds the SPU2 is ahead of real time
+         g_paceAhead = ahead;
+-        // Aim to remove the error over ~2 s; limit to [0.8, 1.0] and smooth the change.
+-        const double desired = std::clamp(1.0 - ahead / 2.0, 0.8, 1.0);
+-        g_factor += (desired - g_factor) * 0.25;
++        // Aim to remove the error over ~2 s. Keep the factor close to 1.0 so remastered GPU hitches
++        // do not warble pitch ("audio rovinato"); underruns are handled by the larger feed reserve.
++        const double desired = std::clamp(1.0 - ahead / 2.0, 0.92, 1.0);
++        g_factor += (desired - g_factor) * 0.12;
+         if (ahead < -0.25) // the IOP fell behind real time (stall): do not try to catch up later
+             g_spuAtT0 -= (-ahead - 0.25) * kIopHz;
+     }
+@@ -591,22 +599,25 @@ bool kzAudioInstall(bool outputDevice)
+     uint32_t highMs = kDefaultHighMs;
+     if (const char *buffer = std::getenv("KZ_AUDIO_BUFFER_MS"); buffer && *buffer)
+     {
+-        targetMs = static_cast<uint32_t>(std::clamp(std::atoi(buffer), 10, 400));
+-        highMs = std::min<uint32_t>(480, targetMs + 200);
++        targetMs = static_cast<uint32_t>(std::clamp(std::atoi(buffer), 10, 500));
++        highMs = std::min<uint32_t>(600, targetMs + 260);
+     }
+     if (const char *high = std::getenv("KZ_AUDIO_HIGH_MS"); high && *high)
+-        highMs = static_cast<uint32_t>(std::clamp(std::atoi(high), static_cast<int>(targetMs + 10), 480));
++        highMs = static_cast<uint32_t>(std::clamp(std::atoi(high), static_cast<int>(targetMs + 10), 600));
+     g_targetFrames = kRate * targetMs / 1000;
+     g_highFrames = kRate * highMs / 1000;
+     if (targetMs != kDefaultTargetMs || highMs != kDefaultHighMs)
+         std::cout << "[kz_audio] diagnostic reserve " << targetMs << " ms, high water " << highMs << " ms" << std::endl;
++    else
++        std::cout << "[kz_audio] reserve " << targetMs << " ms, high water " << highMs
++                  << " ms (shared stereo default device)" << std::endl;
+ 
+     KzSpu2Config cfg;
+     cfg.irq = onIrq;
+     cfg.dmaComplete = onDmaComplete;
+     cfg.samples = onSamples;
+     cfg.log = onLog;
+-    cfg.ringFrames = kRate / 2; // 500 ms
++    cfg.ringFrames = kRate * 3 / 4; // 750 ms — headroom above the 240/500 ms feed targets
+     if (!kzspu2Init(cfg))
+     {
+         std::cerr << "[kz_audio] kzspu2Init failed" << std::endl;
+diff --git a/src/kz_audio.h b/src/kz_audio.h
+index 3f11267..01c8605 100644
+--- a/src/kz_audio.h
++++ b/src/kz_audio.h
+@@ -9,8 +9,8 @@
+ //   KZ_AUDIO_DEVICE=0|1   force the output device off/on (default: on, except with PS2X_HEADLESS=1)
+ //   KZ_AUDIO_WAV=<path>   also write the mixed output (before master volume) to a 48 kHz stereo WAV
+ //   KZ_AUDIO_DIAG=<path>  write schema-1 SPU2/ring/SDL callback diagnostics as CSV
+-//   KZ_AUDIO_BUFFER_MS=n  diagnostic initial/reserve target (10..400 ms; default 120)
+-//   KZ_AUDIO_HIGH_MS=n    diagnostic high-water threshold (above reserve, up to 480 ms; default 320)
++//   KZ_AUDIO_BUFFER_MS=n  diagnostic initial/reserve target (10..500 ms; default 240)
++//   KZ_AUDIO_HIGH_MS=n    diagnostic high-water threshold (above reserve, up to 600 ms; default 500)
+ //   KZ_AUDIO_STATS=<sec>  print level/timing stats every <sec> seconds (default 5 when KZ_AUDIO_WAV is set)
+ //   KZ_AUDIO_PACE=0       no real-time pacing of the SPU2 clock (see kz_audio.cpp "pacing")
+ //   KZ_AUDIO_TRACE=<n>    log the first n SPU2 register writes plus every KON/KOFF/ATTR write, DMA and IRQ

@@ -47,6 +47,20 @@ Smoke path (fixture temp, no G:):
 ..\tools\test-paths.ps1
 ```
 
+Deploy su GameRoot (default `G:\Games\Killzone 1`):
+
+```bat
+deploy-local.bat
+```
+
+Verify layout/env:
+
+```powershell
+..\tools\verify-env.ps1
+```
+
 ## Sezioni UI
 
-Display · Graphics · Effetti · Qualità · FOV · Mouse / Mira · Audio / Altro
+Display · Graphics · Effetti · Qualità · FOV · Mouse / Mira · Audio / Altro  
+
+Label opzioni (VSync, Glow, …) passano da `locales\` — niente stringhe tecniche leftover hardcoded dove c’è senso localizzare.

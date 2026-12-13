@@ -1,2 +1,101 @@
-﻿# DEPRECATO — non usare come SoT.
-# Source of truth: ..\locales\it.txt
+# Pack lingua launcher — Italiano
+# Source of truth: repo\locales\ (copia accanto all'exe al deploy)
+# Formato: chiave=valore   (\n = a capo)
+
+app_title=Killzone - Operation Vekta
+app_hero=KILLZONE - OPERATION VEKTA
+app_subtitle=1200×780 · locked 120 · UI nitida · PC-Extended · English · --no-launcher
+
+err_no_extended=Cartella PC-Extended mancante:\n
+err_no_exe=Manca killzone.exe in PC-Extended.\n
+err_no_iso=ISO USA (SCUS-97402) mancante.\nUsa la tua copia legale del gioco.\nImposta KILLZONE_ISO, Paths.ISO nell'ini, oppure metti l'ISO in GameRoot\ISO\.\nAtteso:\n
+err_launcher=Errore launcher:\n
+msg_applied=Profilo scritto su PC-Extended\killzone.ini.\n
+
+nav_display=Display
+nav_graphics=Graphics
+nav_effects=Effetti
+nav_quality=Qualità
+nav_fov=FOV
+nav_mouse=Mouse / Mira
+nav_audio=Audio / Altro
+nav_note=Solo English\nPC-Extended\n--no-launcher
+
+btn_play=▶  PLAY
+btn_apply=Applica
+btn_folder=Apri cartella
+btn_close=Chiudi
+btn_ui_sharp=UI nitida (D3D12+CAS)
+btn_effects_full=Effetti full (FSR1)
+btn_effects_ps2=Effetti PS2 ON
+btn_fluid_120=Fluidità 120 (Glow+Lens, no Motion)
+btn_mouse_default=Predefinito
+
+card_display=Display / finestra
+card_graphics=Renderer / Upscaler
+card_effects=Effetti post (bloom / grain / blur)
+card_quality=Qualità / AA / texture
+card_world=Distanza / LOD / FOV
+card_mouse=Mouse / Mira
+card_audio=Audio / boot
+
+label_sens_h=Sensibilità (orizzontale)
+label_sens_v=Sensibilità verticale
+label_pad_dz=Pad · deadzone (opz.)
+label_pad_range=Pad · range (opz.)
+label_raw_mouse=Raw mouse (consigliato)
+label_invert_y=Inverti asse Y
+label_clear_vk=Svuota cache Vulkan al Play
+label_volume=Volume %
+
+# Label opzioni (chiavi ini riconoscibili, testo UI localizzato)
+label_vsync=VSync
+label_show_fps=Mostra FPS
+label_frame_pacing=Frame pacing
+label_window_mode=Modalità finestra
+label_width=Larghezza
+label_height=Altezza
+label_fps_limit=Limite FPS
+label_threaded_gfx=Threaded graphics (-1 / 0 / 1)
+label_renderer=Renderer
+label_policy=Policy scala
+label_upscale=Upscale
+label_fsr_sharp=FSR sharp %
+label_glow=Glow (bloom)
+label_lens=LensBlur
+label_noise=NoiseFilter
+label_motion=MotionBlur
+label_sharp_scaling=SharpScaling
+label_bilinear=Bilinear
+label_fxaa=FXAA
+label_smaa=SMAA
+label_tex_rep=TextureReplacement
+label_cas=CAS Sharpen %
+label_mip=Mipmapping
+label_aniso=Anisotropy
+label_render_dist=RenderDistance
+label_lod=LodScale
+label_fov=FOV (0=default)
+label_weapon_fov=WeaponFOV
+label_skip_intro=Salta intro
+label_skip_logos=Salta logo
+tip_first_compile=Prima visita / hitch lungo: la recomp può compilare codice VU al volo (cache a freddo). Aspetta il primo caricamento; poi KZ_VU_CACHE_MB=256 aiuta le sessioni successive.
+
+chip_off=Off (nativo)
+chip_off_hint=CAS / UI nitida
+chip_fsr1=FSR1
+chip_fsr1_hint=Vulkan · stabile 120
+chip_fsr3=FSR3 SR
+chip_fsr3_hint=Ghost HUD possibile
+
+status_iso_ok=●  ISO USA OK  ·  Play → killzone.exe --no-launcher  ·  locked 120 ·  Show=0
+status_iso_missing=●  ISO USA mancante
+
+tip_display_default=Default = «UI nitida» (D3D12+CAS, VSync on, audio-safe). «Effetti full» = Vulkan+FSR1 opt-in.
+tip_hitch=Se stutter/hitch: VSync on + UI nitida + KZ_VU_CACHE_MB=256 (bat) + buffer audio 360/560. ISO meglio su SSD/NVMe.
+tip_audio_lang=Gioco: English (boot USA SCUS-97402). Nessuno switch lingua → emulatore.\nIT reale solo fuori da questo EXE (PCSX2 + SCES-52004 via bat separato).\nAudio: KZ_AUDIO_BUFFER_MS=360 / KZ_AUDIO_HIGH_MS=560 (già nel bat Remastered).
+tip_graphics=Profilo locked 120 @1440p: Vulkan + FSR1 + Upscale=3 + SharpScaling.\nAlternativa UI nitida: D3D12 + Upscaler=off + CAS Sharpen alto (pagina Qualità).\nFSR1/FSR3 forzano Renderer=vulkan in scrittura ini.
+tip_effects=Glow = alone emissivo reale. Noise = film grain (on/off). LensBlur = blur lente.\nMotionBlur spesso toglie fluidità a 120 FPS — default Remastered = OFF.\nNessuna chiave Smoke/Fog: la nebbia scala con RenderDistance.
+tip_quality=SMAA solo D3D11 (su Vulkan/D3D12 ignorato). SharpScaling+CAS aiutano UI e scale.\nTextureReplacement = HD pack se presente in PC-Extended.
+tip_world=FOV 98 / WeaponFOV 92: sweep meno stretto del nativo (~87). Se troppo fish-eye, scendi a 95/90.\nRenderDistance alza anche fog. LodScale = mesh dettagliate più lontano.
+tip_mouse=Movimenti larghi = stessa risposta del mouse, non curva joypad.\nFlick ampi restano lineari (delta × sens), mai clamp stick ±1 / accel pad. Predefinito: 3.0 · vert. 1.70 · raw on.

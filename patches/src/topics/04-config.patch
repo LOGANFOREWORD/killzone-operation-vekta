@@ -1,0 +1,168 @@
+# Topic patch: 04-config — Killzone Operation Vekta (subset of extended-local-improvements.patch)
+# Apply on UPSTREAM_COMMIT.txt. Prefer unified patch or apply-overlay.ps1 for full set.
+
+diff --git a/src/kz_config.cpp b/src/kz_config.cpp
+index 6fa5285..db11d9f 100644
+--- a/src/kz_config.cpp
++++ b/src/kz_config.cpp
+@@ -534,6 +534,8 @@ namespace
+         c.weaponFov =
+             reader.numberWithAlias("Graphics", "WeaponFieldOfView", "WeaponFov", c.weaponFov, 0.0f, 180.0f);
+         c.mouseSensitivity = reader.number("Input", "MouseSensitivity", c.mouseSensitivity, 0.05f, 20.0f);
++        c.mouseYawScale = reader.number("Input", "MouseYawScale", c.mouseYawScale, 0.05f, 5.0f);
++        c.mousePitchScale = reader.number("Input", "MousePitchScale", c.mousePitchScale, 0.05f, 5.0f);
+         c.invertY = reader.boolean("Input", "InvertY", c.invertY);
+         c.rawMouse = reader.boolean("Input", "RawMouse", c.rawMouse);
+         c.holdAim = reader.enumeration("Input", "AimMode", AimMode::Hold, kAimModes) == AimMode::Hold;
+@@ -670,7 +672,9 @@ namespace
+           << "\nLodScale=" << c.lodScale << "\nFieldOfView=" << c.fov
+           << "\nWeaponFieldOfView=" << c.weaponFov << '\n';
+         writeExtras("Graphics", false);
+-        o << "\n[Input]\nMouseSensitivity=" << c.mouseSensitivity << "\nInvertY=" << (c.invertY ? 1 : 0)
++        o << "\n[Input]\nMouseSensitivity=" << c.mouseSensitivity
++          << "\nMouseYawScale=" << c.mouseYawScale << "\nMousePitchScale=" << c.mousePitchScale
++          << "\nInvertY=" << (c.invertY ? 1 : 0)
+           << "\nRawMouse=" << (c.rawMouse ? 1 : 0) << "\nAimMode=" << (c.holdAim ? "Hold" : "Toggle")
+           << "\nSprintMode=" << (c.toggleSprint ? "Toggle" : "Hold")
+           << "\nStickDeadzone=" << c.stickDeadzone << "\nStickRange=" << c.stickRange
+@@ -742,7 +746,8 @@ namespace
+                a.noiseFilter == b.noiseFilter && a.motionBlur == b.motionBlur && a.glow == b.glow &&
+                a.lensBlur == b.lensBlur && a.renderDistance == b.renderDistance && a.lodScale == b.lodScale &&
+                a.fov == b.fov && a.weaponFov == b.weaponFov &&
+-               a.mouseSensitivity == b.mouseSensitivity && a.invertY == b.invertY && a.rawMouse == b.rawMouse &&
++               a.mouseSensitivity == b.mouseSensitivity && a.mouseYawScale == b.mouseYawScale &&
++               a.mousePitchScale == b.mousePitchScale && a.invertY == b.invertY && a.rawMouse == b.rawMouse &&
+                a.holdAim == b.holdAim && a.toggleSprint == b.toggleSprint &&
+                a.stickDeadzone == b.stickDeadzone && a.stickRange == b.stickRange &&
+                a.buttonPrompts == b.buttonPrompts && a.controllerGlyphs == b.controllerGlyphs &&
+@@ -884,7 +889,7 @@ int kzConfigSelfTest()
+         "[Graphics]\nRenderer=d3d12\nUpscale=0\nAspect=16:9\nAnisotropy=16\nMipmapping=ps2\nFXAA=0\nSMAA=1\n"
+         "SmaaThreshold=0.2\nTextureReplacement=1\nBilinear=1\nSharpScaling=1\nSharpen=30\n"
+         "NoiseFilter=0\nMotionBlur=0\nGlow=0\nLensBlur=0\nRenderDistance=1\nLodScale=1\n\n"
+-        "[Input]\nMouseSensitivity=1\nInvertY=0\nRawMouse=1\nAimMode=Hold\nSprintMode=Hold\n"
++        "[Input]\nMouseSensitivity=3\nMouseYawScale=0.85\nMousePitchScale=1.7\nInvertY=0\nRawMouse=1\nAimMode=Hold\nSprintMode=Hold\n"
+         "StickDeadzone=0.15\nStickRange=1.33\n\n"
+         "[Audio]\nMasterVolume=100\n\n"
+         "[Game]\nSkipIntro=0\n\n"
+diff --git a/src/kz_config.h b/src/kz_config.h
+index 335f92a..12c40d0 100644
+--- a/src/kz_config.h
++++ b/src/kz_config.h
+@@ -92,9 +92,13 @@ struct KzConfig
+     float weaponFov = 0.0f;      // 0 = native; otherwise first-person weapon horizontal degrees
+ 
+     // Input
+-    float mouseSensitivity = 1.0f;
++    float mouseSensitivity = 3.0f;
++    // Asymmetric look multipliers on top of MouseSensitivity (kz_input). Pitch usually needs >1 so vertical
++    // tracking matches yaw; yaw <1 calms small flicks at centre without a global sens bump.
++    float mouseYawScale = 0.85f;
++    float mousePitchScale = 1.70f;
+     bool invertY = false;
+-    bool rawMouse = true;
++    bool rawMouse = true; // when true: relative motion is unscaled (no OS accel curve)
+     bool holdAim = true;     // hold the zoom key to aim (the game's own zoom is a toggle)
+     bool toggleSprint = false; // press sprint once to keep sprinting (the original is hold-to-sprint)
+     float stickDeadzone = 0.15f;
+diff --git a/src/kz_main.cpp b/src/kz_main.cpp
+index b7d8ab3..be23c00 100644
+--- a/src/kz_main.cpp
++++ b/src/kz_main.cpp
+@@ -364,6 +364,17 @@ int main(int argc, char *argv[])
+             }
+             nativeWindow = kzNativeWindow(window);
+             SDL_GetWindowSizeInPixels(window, &winW, &winH);
++            // Always force unscaled relative motion. SYSTEM_SCALE=1 applies the Windows pointer curve
++            // ("Enhance pointer precision") and feels like a free bubble at centre then sluggish sides —
++            // exactly the soft-cap users report. RawMouse=0 must never re-enable that path.
++            // Hints must stick before relative mode; grab keeps focus on borderless so FOCUS_LOST cannot
++            // permanently kill mouse look (arrows via stick path would still work).
++            SDL_SetHint(SDL_HINT_MOUSE_RELATIVE_SYSTEM_SCALE, "0");
++            SDL_SetHint(SDL_HINT_MOUSE_RELATIVE_SPEED_SCALE, "1");
++            if (!cfg.rawMouse)
++                std::printf("[kz] RawMouse=0 in ini ignored for OS scale (forced linear relative mouse)\n");
++            SDL_RaiseWindow(window);
++            SDL_SetWindowMouseGrab(window, true);
+             SDL_SetWindowRelativeMouseMode(window, true);
+             kzInputSetCaptured(true);
+         }
+@@ -591,6 +602,7 @@ int main(int argc, char *argv[])
+                     case SDL_EVENT_WINDOW_FOCUS_LOST:
+                         focused = false;
+                         SDL_SetWindowRelativeMouseMode(window, false);
++                        SDL_SetWindowMouseGrab(window, false);
+                         kzInputSetCaptured(false);
+                         break;
+                     case SDL_EVENT_WINDOW_FOCUS_GAINED:
+@@ -598,6 +610,7 @@ int main(int argc, char *argv[])
+                         if (!focused || !SDL_GetWindowRelativeMouseMode(window))
+                         {
+                             focused = true;
++                            SDL_SetWindowMouseGrab(window, true);
+                             SDL_SetWindowRelativeMouseMode(window, true);
+                             kzInputSetCaptured(true);
+                         }
+@@ -606,6 +619,20 @@ int main(int argc, char *argv[])
+                         break;
+                     }
+                 }
++                // Borderless/Vulkan startup often drops a FOCUS_LOST without a matching GAINED until a click.
++                // Re-assert from live window flags every pump so mouse look recovers without requiring a click
++                // (keyboard arrows already worked via the stick path — that asymmetry was the user report).
++                const bool winFocus = (SDL_GetWindowFlags(window) & SDL_WINDOW_INPUT_FOCUS) != 0;
++                if (winFocus)
++                {
++                    focused = true;
++                    if (!SDL_GetWindowRelativeMouseMode(window))
++                    {
++                        SDL_SetWindowMouseGrab(window, true);
++                        SDL_SetWindowRelativeMouseMode(window, true);
++                    }
++                    kzInputSetCaptured(true); // idempotent; does not flush relative accumulators
++                }
+             }
+             kzInputPoll();
+             kzTestingPoll();
+diff --git a/src/kz_launcher.cpp b/src/kz_launcher.cpp
+index fd71186..ce662b6 100644
+--- a/src/kz_launcher.cpp
++++ b/src/kz_launcher.cpp
+@@ -758,8 +758,12 @@ namespace
+                     section("Mouse");
+                     if (beginRows("mouse"))
+                     {
+-                        row("Sensitivity", "1.0 = 0.05 degrees per mouse count, same on both axes.");
++                        row("Sensitivity", "1.0 = 0.05 degrees per mouse count. Axis scales below multiply this.");
+                         ImGui::SliderFloat("##sens", &cfg.mouseSensitivity, 0.1f, 10.0f, "%.2f", ImGuiSliderFlags_Logarithmic);
++                        row("Yaw scale", "Horizontal multiplier. Slightly below 1 calms centre flicks.");
++                        ImGui::SliderFloat("##yawscale", &cfg.mouseYawScale, 0.05f, 5.0f, "%.2f");
++                        row("Pitch scale", "Vertical multiplier. Above 1 speeds look up/down without raising global sens.");
++                        ImGui::SliderFloat("##pitchscale", &cfg.mousePitchScale, 0.05f, 5.0f, "%.2f");
+                         toggleRow("Invert vertical look", nullptr, cfg.invertY);
+                         toggleRow("Aim", "Hold the zoom button to aim: right mouse button, or R3 on a controller.", cfg.holdAim, "Hold to aim", "Press to toggle (as on PS2)");
+                         toggleRow("Sprint", "Left Shift / L3. Toggle: press once, sprint stops when you stop moving or press again. Also applies to controllers.",
+diff --git a/src/kz_timefix.cpp b/src/kz_timefix.cpp
+index 3e2848c..a51ddcf 100644
+--- a/src/kz_timefix.cpp
++++ b/src/kz_timefix.cpp
+@@ -1,6 +1,7 @@
+ #include "kz_timefix.h"
+ 
+ #include "kz_addrs.h"
++#include "kz_input.h"
+ #include "ps2_runtime.h"
+ 
+ #include <algorithm>
+@@ -86,6 +87,12 @@ namespace
+             g_origLookAccel(ram, ctx, rt); // resumed after a yield: not our entry
+             return;
+         }
++        // Keyboard/mouse look writes uncapped turn rates on ctrl+0x3C; never run stick lookAccel (smoothstep → 2x).
++        if (kzInputUsingKeyboardMouse())
++        {
++            ctx->pc = getRegU32(ctx, 31);
++            return;
++        }
+         const uint32_t state = getRegU32(ctx, 5);
+         const uint32_t speedPtr = getRegU32(ctx, 6);
+         const uint32_t flag = getRegU32(ctx, 7);

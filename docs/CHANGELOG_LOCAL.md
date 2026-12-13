@@ -3,6 +3,14 @@
 Elenco onesto di ciò che abbiamo esteso/migliorato rispetto a un checkout Extended tipico.  
 **Non** sostituisce il changelog upstream. Dettaglio crediti: [CREDITS.md](../CREDITS.md).
 
+## 2026-12-13 — P1 residuo + P2 packaging/docs
+
+- i18n: label tecniche UI (VSync, Glow, Renderer, SkipIntro, …) via `locales/` IT+EN; tip **first-visit compile** (JIT VU).
+- Patch topic: `patches/src/topics/{01-aim,02-input,03-audio,04-config}.patch` + `-Topics` in `apply-overlay.ps1` (senza rewrite mira).
+- CI: `.github/workflows/ci.yml` — build launcher (csc) + `tools/test-paths.ps1` + artifact EXE/locales.
+- Docs: `docs/SMOKE_TEST.md` (checklist P0/P1/P2); `tools/verify-env.ps1` (VU 256 / audio buffers / deploy).
+- Deploy locale: `launcher/deploy-local.bat` → GameRoot EXE + locales.
+
 ## 2026-12-13 — P1 launcher modular + i18n/path/packaging
 
 - Launcher spezzato in moduli: `Loc` / `GamePaths` / `Settings` / `PrefsStore` / `IniWriter` / `MainForm` / `Controls` / `Theme` / `Util` / `Program`.

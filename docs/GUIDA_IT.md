@@ -64,7 +64,10 @@ Copia anche la cartella `locales\`.
 - **UI nitida** (default stabile P0): D3D12 + CAS, upscaler off, VSync on — meno stress audio.  
 - **Effetti full**: Vulkan + FSR1 — opt-in; può stressare l’audio sotto carico.  
 - Env: `KZ_VU_CACHE_MB=256`, `KZ_AUDIO_BUFFER_MS=360`, `KZ_AUDIO_HIGH_MS=560`.  
-- Se stutter/hitch: UI nitida + VSync + VU 256 + buffer audio; ISO su SSD/NVMe.
+- Se stutter/hitch: UI nitida + VSync + VU 256 + buffer audio; ISO su SSD/NVMe.  
+- **Prima visita / hitch lungo**: la recomp può compilare codice VU al volo (cache a freddo). Aspetta il primo caricamento; le sessioni successive con VU 256 sono più stabili.
+
+Checklist prove ordinate: [SMOKE_TEST.md](SMOKE_TEST.md) · verify env: `powershell -File tools\verify-env.ps1`.
 
 ## 5. Lingue gioco
 

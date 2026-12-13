@@ -1,0 +1,193 @@
+# Topic patch: 02-input — Killzone Operation Vekta (subset of extended-local-improvements.patch)
+# Apply on UPSTREAM_COMMIT.txt. Prefer unified patch or apply-overlay.ps1 for full set.
+
+diff --git a/src/kz_input.cpp b/src/kz_input.cpp
+index 6e84e25..a9912db 100644
+--- a/src/kz_input.cpp
++++ b/src/kz_input.cpp
+@@ -115,9 +115,12 @@ namespace
+         std::array<bool, 8> mouseButtons{};
+         uint64_t wheelUpUntil = 0;
+         uint64_t wheelDownUntil = 0;
+-        float mouseDx = 0.0f; // raw counts since last take
++        float mouseDx = 0.0f; // scaled counts since last take (aim patch)
+         float mouseDy = 0.0f;
++        float eventRawDx = 0.0f; // unscaled xrel summed from MOTION (fallback if relative poll is empty)
++        float eventRawDy = 0.0f;
+         bool usingKbm = true; // last device with activity was keyboard/mouse (vs gamepad)
++        uint64_t kbmUntil = 0; // SDL ticks: mouse/key activity keeps KBM preferred until then (blocks stick-drift flips)
+         bool kbmSeen = false; // any keyboard/mouse input has happened yet
+         float stickMouseDx = 0.0f; // counts since last pad read (right-stick fallback)
+         float stickMouseDy = 0.0f;
+@@ -669,6 +672,12 @@ namespace
+         float gamepadLx = 0.0f, gamepadLy = 0.0f, gamepadRx = 0.0f, gamepadRy = 0.0f;
+         stickToPs2(s.lx, s.ly, config.stickDeadzone, config.stickRange, gamepadLx, gamepadLy);
+         stickToPs2(s.rx, s.ry, config.stickDeadzone, config.stickRange, gamepadRx, gamepadRy);
++        // While keyboard/mouse owns aim (incl. long grace after any relative mouse motion), mute pad look.
++        // Stick^3 + lookAccel + clamp±1 would otherwise turn a wide flick into max stick rate ("joypad feel").
++        // Do NOT key off aimPatchActive: that patch is installed for everyone; pad-only players still need RX/RY.
++        const bool kbmOwnsLook = s.usingKbm || SDL_GetTicks() < s.kbmUntil;
++        if (kbmOwnsLook)
++            gamepadRx = gamepadRy = 0.0f;
+         lx += gamepadLx;
+         ly += gamepadLy;
+         float rx = gamepadRx + mx;
+@@ -676,6 +685,7 @@ namespace
+         if (!s.aimPatchActive)
+         {
+             // Fallback until the engine aim patch is active: mouse counts per pad read -> right stick deflection.
++            // Must run even when usingKbm starts true (default) — otherwise pre-gameplay mouse look is dead.
+             constexpr float kCountsForFullDeflection = 12.0f;
+             rx += s.stickMouseDx / kCountsForFullDeflection;
+             ry += s.stickMouseDy / kCountsForFullDeflection;
+@@ -758,7 +768,17 @@ void kzInputSetCaptured(bool captured)
+ {
+     State &s = state();
+     std::lock_guard<std::mutex> lock(s.mutex);
++    // Idempotent: the main loop re-asserts capture every focused frame. Flushing relative x_accu on every
++    // true→true call ate mouse deltas and left look dead while keyboard arrows (stick path) still worked.
++    if (s.captured == captured)
++        return;
+     setCapturedLocked(s, captured);
++    // Flush SDL relative accumulators on capture *edges* only so the first poll after focus gain is not a hitch,
++    // and so a focus-loss does not leave stale x_accu for the next TakeMouseDelta.
++    float discardX = 0.0f, discardY = 0.0f;
++    SDL_GetRelativeMouseState(&discardX, &discardY);
++    if (!captured)
++        s.mouseDx = s.mouseDy = s.eventRawDx = s.eventRawDy = 0.0f;
+ }
+ 
+ void kzInputSetTextEntryActive()
+@@ -910,6 +930,7 @@ void kzInputOnEvent(const SDL_Event &e)
+                 queueWeaponSteps(s, SourceKind::Key, e.key.scancode);
+         }
+         s.usingKbm = true;
++        s.kbmUntil = SDL_GetTicks() + 500;
+         s.kbmSeen = true;
+         break;
+     case SDL_EVENT_MOUSE_BUTTON_DOWN:
+@@ -919,6 +940,7 @@ void kzInputOnEvent(const SDL_Event &e)
+         if (e.type == SDL_EVENT_MOUSE_BUTTON_DOWN)
+             queueWeaponSteps(s, SourceKind::MouseButton, e.button.button);
+         s.usingKbm = true;
++        s.kbmUntil = SDL_GetTicks() + 500;
+         s.kbmSeen = true;
+         break;
+     case SDL_EVENT_MOUSE_WHEEL:
+@@ -932,18 +954,21 @@ void kzInputOnEvent(const SDL_Event &e)
+             s.wheelDownUntil = SDL_GetTicks() + kWheelPulseMs;
+             queueWeaponSteps(s, SourceKind::WheelDown, 0);
+         }
++        s.usingKbm = true;
++        s.kbmUntil = SDL_GetTicks() + 500;
++        s.kbmSeen = true;
+         break;
+     case SDL_EVENT_MOUSE_MOTION:
+-        if (s.captured)
+-        {
+-            const KzConfig &cfg = kzConfig();
+-            const float dx = e.motion.xrel * cfg.mouseSensitivity;
+-            const float dy = e.motion.yrel * cfg.mouseSensitivity * (cfg.invertY ? -1.0f : 1.0f);
+-            s.mouseDx += dx;
+-            s.mouseDy += dy;
+-            s.stickMouseDx += dx;
+-            s.stickMouseDy += dy;
++        // Do NOT scale into mouseDx here. SDL3 relative mode often both posts MOTION and fills x_accu;
++        // kzInputPoll reads GetRelativeMouseState (preferred) and falls back to these raw sums once —
++        // adding scaled deltas in both places double-counted and made diagnosis look like a "dead" path
++        // when combined with aim-side drop-on-dt0 (samples eaten, arrows still on stick).
++        if (s.captured && (e.motion.xrel != 0.0f || e.motion.yrel != 0.0f))
++        {
++            s.eventRawDx += e.motion.xrel;
++            s.eventRawDy += e.motion.yrel;
+             s.usingKbm = true;
++            s.kbmUntil = SDL_GetTicks() + 2500;
+             s.kbmSeen = true;
+         }
+         break;
+@@ -978,6 +1003,48 @@ void kzInputPoll()
+     State &s = state();
+     std::lock_guard<std::mutex> lock(s.mutex);
+     applyRumbleLocked(s, SDL_GetTicks());
++
++    // Relative mouse must be polled on the main thread (SDL rule) and must run even with no gamepad —
++    // previously this function returned before any mouse work when no controller was connected.
++    if (s.captured)
++    {
++        float rx = 0.0f, ry = 0.0f;
++        SDL_GetRelativeMouseState(&rx, &ry);
++        // Prefer x_accu (relative poll). If empty, use MOTION xrel sums from this pump (some backends).
++        if (rx == 0.0f && ry == 0.0f)
++        {
++            rx = s.eventRawDx;
++            ry = s.eventRawDy;
++        }
++        s.eventRawDx = s.eventRawDy = 0.0f;
++        if (rx != 0.0f || ry != 0.0f)
++        {
++            const KzConfig &cfg = kzConfig();
++            // Linear KBM: counts = delta × sens × axis scale only (no stick^3 / lookAccel).
++            const float dx = rx * cfg.mouseSensitivity * cfg.mouseYawScale;
++            const float dy = ry * cfg.mouseSensitivity * cfg.mousePitchScale * (cfg.invertY ? -1.0f : 1.0f);
++            s.mouseDx += dx;
++            s.mouseDy += dy;
++            // Stick fallback while the engine aim patch is inactive (menus / pre-player). Always feed it —
++            // usingKbm defaults true, so gating on !usingKbm left mouse look dead until a pad was used.
++            if (!s.aimPatchActive)
++            {
++                s.stickMouseDx += dx;
++                s.stickMouseDy += dy;
++            }
++            s.usingKbm = true;
++            s.kbmUntil = SDL_GetTicks() + 2500;
++            s.kbmSeen = true;
++            static int s_mousePollLog = 0;
++            if (std::getenv("KZ_AIM_LOG") && s_mousePollLog < 40)
++            {
++                ++s_mousePollLog;
++                std::printf("[kz-input] relative poll dx=%.2f dy=%.2f (scaled %.1f,%.1f) captured=1 aimPatch=%d\n", rx, ry, dx, dy,
++                            s.aimPatchActive ? 1 : 0);
++            }
++        }
++    }
++
+     s.padButtons = 0;
+     s.lx = s.ly = s.rx = s.ry = s.l2 = s.r2 = 0.0f;
+     SDL_Gamepad *g = s.gamepad;
+@@ -1007,7 +1074,15 @@ void kzInputPoll()
+     s.ry = axis(SDL_GAMEPAD_AXIS_RIGHTY);
+     s.l2 = axis(SDL_GAMEPAD_AXIS_LEFT_TRIGGER);
+     s.r2 = axis(SDL_GAMEPAD_AXIS_RIGHT_TRIGGER);
+-    if (s.padButtons || std::fabs(s.rx) > 0.3f || std::fabs(s.ry) > 0.3f || std::fabs(s.lx) > 0.3f || std::fabs(s.ly) > 0.3f)
++    // Only flip away from keyboard/mouse on intentional pad activity. Stick *drift* on a connected idle pad used to
++    // clear usingKbm every poll, which re-enabled camera lag + scope turn clamp while the mouse was aiming (wide
++    // sweeps felt soft-capped). Require a clearer deflection than the deadzone noise floor, and never flip during the
++    // short KBM grace window after mouse/key activity.
++    constexpr float kPadActivity = 0.55f;
++    if (SDL_GetTicks() < s.kbmUntil)
++        return;
++    if (s.padButtons || std::fabs(s.rx) > kPadActivity || std::fabs(s.ry) > kPadActivity ||
++        std::fabs(s.lx) > kPadActivity || std::fabs(s.ly) > kPadActivity)
+         s.usingKbm = false;
+ }
+ 
+@@ -1015,7 +1090,7 @@ bool kzInputUsingKeyboardMouse()
+ {
+     State &s = state();
+     std::lock_guard<std::mutex> lock(s.mutex);
+-    return s.usingKbm;
++    return s.usingKbm || SDL_GetTicks() < s.kbmUntil;
+ }
+ 
+ KzControllerGlyphFamily kzInputControllerGlyphFamily()
+@@ -1071,7 +1146,9 @@ KzMouseDelta kzInputTakeMouseDelta()
+             if ((e.axis == 5 || e.axis == 6) && !e.fired && t >= scriptEventStart(e))
+             {
+                 e.fired = true;
+-                (e.axis == 5 ? d.dx : d.dy) += e.value * cfg.mouseSensitivity * (e.axis == 6 && cfg.invertY ? -1.0f : 1.0f);
++                const float axisScale = (e.axis == 5) ? cfg.mouseYawScale : cfg.mousePitchScale;
++                (e.axis == 5 ? d.dx : d.dy) +=
++                    e.value * cfg.mouseSensitivity * axisScale * (e.axis == 6 && cfg.invertY ? -1.0f : 1.0f);
+             }
+     }
+     return d;

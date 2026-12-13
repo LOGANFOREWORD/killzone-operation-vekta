@@ -21,13 +21,19 @@
 
 .PARAMETER OverlayOnly
   Solo copia src-overlay, niente git apply.
+
+.PARAMETER Topics
+  Applica solo topic patch (ordine: aim, input, audio, config) da patches\src\topics\
+  invece della unificata. Valori: all | aim | input | audio | config
+  (csv ammesso, es. aim,input). Default vuoto = patch unificata.
 #>
 [CmdletBinding()]
 param(
     [string]$ExtendedRoot = "",
     [switch]$SkipCheckout,
     [switch]$PatchOnly,
-    [switch]$OverlayOnly
+    [switch]$OverlayOnly,
+    [string]$Topics = ""
 )
 
 $ErrorActionPreference = "Stop"
@@ -94,22 +100,56 @@ try {
     }
 
     if (-not $OverlayOnly) {
-        if (Test-Path $PatchFile) {
-            Write-Host "git apply --ignore-whitespace $PatchFile"
-            git apply --ignore-whitespace --check $PatchFile
+        $topicMap = @{
+            "aim"    = "01-aim.patch"
+            "input"  = "02-input.patch"
+            "audio"  = "03-audio.patch"
+            "config" = "04-config.patch"
+        }
+        $patchList = @()
+        if (-not [string]::IsNullOrWhiteSpace($Topics)) {
+            $want = @()
+            foreach ($tok in ($Topics -split '[,;\s]+')) {
+                $t = $tok.Trim().ToLowerInvariant()
+                if ([string]::IsNullOrWhiteSpace($t)) { continue }
+                if ($t -eq "all") {
+                    $want = @("aim", "input", "audio", "config")
+                    break
+                }
+                if (-not $topicMap.ContainsKey($t)) {
+                    throw "Topic sconosciuto: $t (usa all|aim|input|audio|config)"
+                }
+                if ($want -notcontains $t) { $want += $t }
+            }
+            # Ordine fisso per dipendenze sensate (aim/input prima di config/main)
+            foreach ($ord in @("aim", "input", "audio", "config")) {
+                if ($want -contains $ord) {
+                    $patchList += (Join-Path $PSScriptRoot ("src\topics\" + $topicMap[$ord]))
+                }
+            }
+            Write-Host "Mode topic: $($want -join ', ')"
+        }
+        else {
+            $patchList = @($PatchFile)
+        }
+
+        foreach ($pf in $patchList) {
+            if (-not (Test-Path $pf)) {
+                Write-Warning "Patch assente: $pf"
+                continue
+            }
+            Write-Host "git apply --ignore-whitespace $pf"
+            git apply --ignore-whitespace --check $pf 2>$null
             if ($LASTEXITCODE -ne 0) {
                 Write-Warning "Check patch fallito (tree già patchato?). Provo apply comunque…"
             }
-            git apply --ignore-whitespace $PatchFile
+            git apply --ignore-whitespace $pf
             if ($LASTEXITCODE -ne 0) {
-                Write-Warning "git apply ha restituito errore — se i file sono già allineati all'overlay, usa -OverlayOnly."
+                Write-Warning "git apply errore su $pf — se i file sono già allineati all'overlay, usa -OverlayOnly."
             }
             else {
-                Write-Host "Patch applicata."
+                Write-Host "Patch applicata: $(Split-Path $pf -Leaf)"
             }
-        }
-        else {
-            Write-Warning "Patch unificata assente: $PatchFile"
         }
     }
 

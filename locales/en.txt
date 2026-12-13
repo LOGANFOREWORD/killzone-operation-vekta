@@ -48,6 +48,39 @@ label_invert_y=Invert Y axis
 label_clear_vk=Clear Vulkan cache on Play
 label_volume=Volume %
 
+# Option labels (ini keys stay recognizable; UI text localized)
+label_vsync=VSync
+label_show_fps=Show FPS
+label_frame_pacing=Frame pacing
+label_window_mode=Window mode
+label_width=Width
+label_height=Height
+label_fps_limit=FPS limit
+label_threaded_gfx=Threaded graphics (-1 / 0 / 1)
+label_renderer=Renderer
+label_policy=Scale policy
+label_upscale=Upscale
+label_fsr_sharp=FSR sharp %
+label_glow=Glow (bloom)
+label_lens=LensBlur
+label_noise=NoiseFilter
+label_motion=MotionBlur
+label_sharp_scaling=SharpScaling
+label_bilinear=Bilinear
+label_fxaa=FXAA
+label_smaa=SMAA
+label_tex_rep=TextureReplacement
+label_cas=CAS Sharpen %
+label_mip=Mipmapping
+label_aniso=Anisotropy
+label_render_dist=RenderDistance
+label_lod=LodScale
+label_fov=FOV (0=default)
+label_weapon_fov=WeaponFOV
+label_skip_intro=Skip intro
+label_skip_logos=Skip logos
+tip_first_compile=First visit / long hitch: recomp may JIT-compile VU code on a cold cache. Wait out the first load; then KZ_VU_CACHE_MB=256 helps later sessions.
+
 chip_off=Off (native)
 chip_off_hint=CAS / sharp UI
 chip_fsr1=FSR1

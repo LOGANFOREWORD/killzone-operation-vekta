@@ -1,0 +1,59 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+jobs:
+  launcher-and-paths:
+    name: Build launcher + test-paths
+    runs-on: windows-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Build launcher (csc)
+        shell: cmd
+        run: |
+          cd launcher
+          call build.bat
+          if errorlevel 1 exit /b 1
+          if not exist Killzone1-Remastered.exe (
+            echo EXE mancante dopo build
+            exit /b 1
+          )
+
+      - name: Smoke test-paths (fixture, no game ISO)
+        shell: pwsh
+        run: |
+          ./tools/test-paths.ps1
+
+      - name: Verify topic patches exist
+        shell: pwsh
+        run: |
+          $need = @(
+            "patches/src/extended-local-improvements.patch",
+            "patches/src/topics/01-aim.patch",
+            "patches/src/topics/02-input.patch",
+            "patches/src/topics/03-audio.patch",
+            "patches/src/topics/04-config.patch",
+            "patches/UPSTREAM_COMMIT.txt",
+            "locales/it.txt",
+            "locales/en.txt"
+          )
+          foreach ($f in $need) {
+            if (-not (Test-Path $f)) { throw "Manca $f" }
+          }
+          Write-Host "OK packaging artifacts presenti"
+
+      - name: Upload launcher artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: Killzone1-Remastered-launcher
+          path: |
+            launcher/Killzone1-Remastered.exe
+            locales/*.txt
+          if-no-files-found: error

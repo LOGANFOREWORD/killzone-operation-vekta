@@ -1,0 +1,225 @@
+# Topic patch: 01-aim — Killzone Operation Vekta (subset of extended-local-improvements.patch)
+# Apply on UPSTREAM_COMMIT.txt. Prefer unified patch or apply-overlay.ps1 for full set.
+
+diff --git a/src/kz_aim.cpp b/src/kz_aim.cpp
+index 84aca89..6c587a7 100644
+--- a/src/kz_aim.cpp
++++ b/src/kz_aim.cpp
+@@ -58,13 +58,14 @@ namespace
+     bool g_log = false;
+     std::chrono::steady_clock::time_point g_lastTake{};
+ 
+-    // Mouse yaw goes in as the turn value. Because every turn value acts in two consecutive frames, the mouse keeps a
+-    // debt (heading change still owed) and commands half of it per frame: the two steps of one command add up to the
+-    // debt at equal frame times, and the debt is charged with the frame times that really applied, so the total is
+-    // exact and nothing drifts. The effect is a two-frame average of the mouse motion.
++    // Mouse yaw goes in as the turn value on ctrl+0x3C (body: heading += turn * T * dt). Direct writes to ctl+0x78
++    // do not drive the walking camera — ApplyLook yaw is rebuilt from the look *rate* and discarded. Every turn value
++    // acts in two consecutive frames, so the mouse keeps a debt (heading still owed) and commands half of it per
++    // frame: totals stay exact. Pitch is applied as an angle on ApplyLook's f14. Pad look is muted/scrubbed on the
++    // input + aim side so clamp±1 / stick^3 / lookAccel cannot swallow a wide flick into max stick rate.
+     float g_yawDebt = 0.0f;       // radians of heading still to apply
+     float g_prevTurn = 0.0f;      // mouse turn value commanded last frame (its second step happens this frame)
+-    float g_mouseRate = 0.0f;     // turn value added this frame (log)
++    float g_mouseRate = 0.0f;     // turn value written this frame (log; uncapped, not stick ±1)
+     float g_pendingPitch = 0.0f;  // radians, applied in the next ApplyLook
+     float g_ctrlDt = 0.0f;        // frame timer dt read at the controller update
+ 
+@@ -249,20 +250,23 @@ namespace
+         const uint32_t player = rd32(rdram, ctrl + 0x18);
+         if (player < 0x00100000u || player >= 0x02000000u)
+             return;
++        const auto now = std::chrono::steady_clock::now();
+         if (!g_announced)
+         {
+             std::printf("[kz] mouse aim: local player 0x%x\n", player);
+             g_announced = true;
++            // First validated player: start fresh so the steady_clock epoch gap cannot DROP the first aim sample.
++            g_lastTake = now;
+         }
+         g_player = player;
+         g_ctrl = ctrl;
+         kzInputMarkGameplayStarted();
+         kzInputSetAimPatchActive(true);
+ 
+-        const auto now = std::chrono::steady_clock::now();
+         const double since = std::chrono::duration<double>(now - g_lastTake).count();
+         g_lastTake = now;
+-        const KzMouseDelta d = kzInputTakeMouseDelta();
++        // Take AFTER we know we will process this completion. (Old path took then dropped on dt==0 / stale,
++        // which ate every relative sample while arrow-stick look kept working — mouse-only black hole.)
+         g_mouseRate = 0.0f;
+         g_pendingPitch = 0.0f;
+         g_ctrlDt = frameDt(rdram);
+@@ -275,35 +279,69 @@ namespace
+         const uint32_t ctl = rd32(rdram, player + 0x31C);
+         probeScope(rdram, player, ctl);
+         const float zoom = rdf(rdram, ctl + 0x44C);
+-        const float turnSpeed = (zoom > 0.01f) ? rdf(rdram, ctl + 0x190) / zoom : 0.0f; // rad/s at turn value 1
+-        const float dt = g_ctrlDt;
++        // Body turn speed T = ctl+0x190 / zoom (findings: ~2.0944 rad/s unzoomed). Fall back if zoom/field is unset
++        // so a bad read cannot DROP every mouse sample while arrow-stick look still works.
++        float turnSpeed = (zoom > 0.01f) ? rdf(rdram, ctl + 0x190) / zoom : 0.0f;
++        if (!(turnSpeed > 0.01f))
++            turnSpeed = 2.0944f;
++        // Frame timer can read 0 on hitch / first tick; arrows still turn via stick. Never black-hole mouse on dt.
++        float dt = g_ctrlDt;
++        if (!(dt > 0.0f))
++            dt = 1.0f / 60.0f;
++        g_ctrlDt = dt;
+         updateHoldAim(rdram, ctl);
+-        const bool drop = since >= kStaleSeconds || !(turnSpeed > 0.01f) || !(dt > 0.0f);
+-        if (g_log && (d.dx != 0.0f || d.dy != 0.0f)) // KZ_AIM_LOG: every mouse motion that reaches the patch, and why it is dropped
+-            std::printf("[kz-aim] mouse dx=%.1f dy=%.1f %s since=%.3f turnSpeed=%.4f (ctl %08x +0x190=%.4f zoom=%.3f) dt=%.5f\n", d.dx, d.dy,
+-                        drop ? "DROPPED" : "taken", since, turnSpeed, ctl, rdf(rdram, ctl + 0x190), zoom, dt);
+-        if (drop)
++        const bool longGap = since >= kStaleSeconds;
++        if (longGap)
+         {
+-            g_yawDebt = 0.0f; // menus, loading, pause: drop stale motion and any pending correction
++            // Menus / pause / load hitch: forget latched turn debt, but still accept *this* frame's fresh mouse.
++            g_yawDebt = 0.0f;
+             g_prevTurn = 0.0f;
+-            return;
+         }
++        const KzMouseDelta d = kzInputTakeMouseDelta();
++        const bool mouseMotion = d.dx != 0.0f || d.dy != 0.0f;
++        if (g_log && mouseMotion)
++            std::printf("[kz-aim] mouse dx=%.1f dy=%.1f taken since=%.3f turnSpeed=%.4f (ctl %08x +0x190=%.4f zoom=%.3f) dt=%.5f path=turn-value\n",
++                        d.dx, d.dy, since, turnSpeed, ctl, rdf(rdram, ctl + 0x190), zoom, dt);
++        if (!mouseMotion && longGap)
++            return;
+         // The second step of last frame's command happens in this frame, with this frame's dt.
+         g_yawDebt -= g_prevTurn * turnSpeed * dt;
+         // Mouse right turns right: heading decreases (stick right gives a negative turn value). Mouse down is +dy and
+         // looking up is a positive pitch delta. Zoomed, both scale with the zoom factor like the stick does.
+-        const float scale = kRadPerCount / std::max(zoom, 1.0f);
++        // Axis scales (yaw/pitch) are applied in kz_input; here both axes share the same rad/count.
++        const float zoomDiv = std::max(zoom > 0.01f ? zoom : 1.0f, 1.0f);
++        const float scale = kRadPerCount / zoomDiv;
+         g_yawDebt += -d.dx * scale;
+         g_pendingPitch = -d.dy * scale;
+         if (std::fabs(g_yawDebt) < 1e-7f && g_prevTurn == 0.0f)
+         {
+             g_yawDebt = 0.0f;
++            // Pitch-only: still scrub stick look so a muted pad cannot fight ApplyLook pitch.
++            if (g_pendingPitch != 0.0f && kzInputUsingKeyboardMouse())
++            {
++                wrf(rdram, ctrl + 0x3C, 0.0f);
++                wrf(rdram, ctrl + 0xA8, 0.0f);
++                wrf(rdram, ctrl + 0xAC, 0.0f);
++                wrf(rdram, ctrl + 0xBC, 0.0f);
++            }
+             return;
+         }
+         g_mouseRate = g_yawDebt / (2.0f * turnSpeed * dt);
+         g_yawDebt -= g_mouseRate * turnSpeed * dt; // first step, this frame
+         g_prevTurn = g_mouseRate;
+-        wrf(rdram, ctrl + 0x3C, rdf(rdram, ctrl + 0x3C) + g_mouseRate);
++        // Scrub guest stick look (clamp±1 / stick^3 residue + lookAccel accum) THEN write uncapped mouse turn.
++        // Order matters: clear before write (never write then scrub). Body path: heading += turn * T * dt with
++        // turn = ctrl+0x3C; look rate copy at ctrl+0xA8. Not ctl+0x78 (heading poke does not drive walking cam).
++        wrf(rdram, ctrl + 0x3C, 0.0f);
++        wrf(rdram, ctrl + 0xA8, 0.0f);
++        wrf(rdram, ctrl + 0xAC, 0.0f);
++        wrf(rdram, ctrl + 0xBC, 0.0f);
++        wrf(rdram, ctrl + 0x3C, g_mouseRate);
++        wrf(rdram, ctrl + 0xA8, g_mouseRate);
++        if (g_log && (mouseMotion || std::fabs(g_mouseRate) > 0.01f))
++            std::printf("[kz-aim] WRITE turn3C=A8=%+0.4f debt=%.5f pitchPending=%.5f\n", g_mouseRate, g_yawDebt, g_pendingPitch);
++        if (g_log && std::fabs(d.dx) >= 200.0f)
++            std::printf("[kz-aim] LARGE flick |dx|=%.1f -> turn %+0.4f (uncapped; stick fields scrubbed)\n", d.dx, g_mouseRate);
+     }
+ 
+     void applyLook(uint8_t *rdram, R5900Context *ctx, PS2Runtime *rt)
+@@ -320,20 +358,36 @@ namespace
+         const float mousePitch = g_pendingPitch;
+         g_pendingPitch = 0.0f;
+ 
+-        // Keyboard/mouse: no camera lag or idle sway (the view follows the mouse 1:1). Pad play keeps them.
++        // Keyboard/mouse: no camera lag or idle sway (view follows the mouse 1:1). Pad play keeps them.
++        // kzInputUsingKeyboardMouse() includes a grace window so connected-pad stick drift cannot flip the flag mid-flick
++        // and re-enable lag / scope reticle clamp (soft trail bubble).
+         const uint32_t lagFlag = (g_player + 0x16Cu) & 0x01FFFFFFu;
+         const bool kbm = kzInputUsingKeyboardMouse();
+         const uint8_t savedFlag = rdram[lagFlag];
+         if (kbm)
++        {
+             rdram[lagFlag] = 0;
++            wrf(rdram, g_player + 0x2A8, 0.0f);
++            wrf(rdram, g_player + 0x2AC, 0.0f);
++            // Reticle soft-window offsets (scope block uses +0x164/+0x168). Keep them zero so a missed mode-swap
++            // cannot resurrect the 45%-FOV free zone vs clamped body turn.
++            wrf(rdram, g_player + 0x164, 0.0f);
++            wrf(rdram, g_player + 0x168, 0.0f);
++            // Re-assert uncapped turn in case something between ctrlUpdate and ApplyLook scrubbed ctrl+0x3C.
++            if (std::fabs(g_mouseRate) > 1e-8f && g_ctrl != 0u)
++            {
++                wrf(rdram, g_ctrl + 0x3C, g_mouseRate);
++                wrf(rdram, g_ctrl + 0xA8, g_mouseRate);
++            }
++        }
+         if (g_log)
+         {
+             static int n = 0;
+             if ((++n % 3) == 0 || g_mouseRate != 0.0f || mousePitch != 0.0f)
+-                std::printf("[kz-aim] ctrlDt=%.5f dt=%.5f mouseTurn=%.3f debt=%.5f dPitch=%.4f pitch=%.4f\n", g_ctrlDt, dt,
+-                            g_mouseRate, g_yawDebt, ctx->f[14], rdf(rdram, g_player + 0x14C));
+-            // KZ_AIM_LOG=2: the character controller's transform (player+0x31C, matrix at +0x50) and mode (+0x454),
+-            // to measure the real heading change of a turn.
++                std::printf("[kz-aim] ctrlDt=%.5f dt=%.5f mouseTurn=%.3f debt=%.5f dPitch=%.4f pitch=%.4f turn3C=%.4f rateA8=%.4f\n",
++                            g_ctrlDt, dt, g_mouseRate, g_yawDebt, ctx->f[14], rdf(rdram, g_player + 0x14C),
++                            rdf(rdram, g_ctrl + 0x3C), rate);
++            // KZ_AIM_LOG=2: the character controller's transform (player+0x31C, matrix at +0x50) and mode (+0x454).
+             static const bool matrix = std::getenv("KZ_AIM_LOG") && std::getenv("KZ_AIM_LOG")[0] == '2';
+             if (matrix)
+             {
+@@ -352,8 +406,8 @@ namespace
+         // (reticle offsets are then written as 0 and the turn value passes through like unzoomed), and the real mode is
+         // put back at the next call it makes after the block (0x218710). The swap is made before ApplyLook, not after it:
+         // when the guest yields inside ApplyLook this wrapper returns early and the rest of the update runs without it, so
+-        // a swap after the call was skipped for that frame (reticle offset back for a frame under load). ApplyLook itself
+-        // reads the mode only to choose "no camera lag", which the cleared lag flag above already selects with the mouse.
++        // a swap after the call was skipped for that frame. ApplyLook itself reads the mode only to choose "no camera lag",
++        // which the cleared lag flag above already selects with the mouse.
+         static const bool fix = !(std::getenv("KZ_SCOPE_FIX") && std::getenv("KZ_SCOPE_FIX")[0] == '0');
+         if (fix && kbm)
+         {
+@@ -366,8 +420,16 @@ namespace
+         }
+         g_origApplyLook(rdram, ctx, rt);
+         if (kbm)
++        {
++            // Zero again after ApplyLook: guest may have written lag/reticle; also stops kz_timefix's post-ApplyLook
++            // lag decay from amplifying residual trail once the flag is restored.
++            wrf(rdram, g_player + 0x2A8, 0.0f);
++            wrf(rdram, g_player + 0x2AC, 0.0f);
++            wrf(rdram, g_player + 0x164, 0.0f);
++            wrf(rdram, g_player + 0x168, 0.0f);
+             rdram[lagFlag] = savedFlag;
+         }
++    }
+ 
+     // First call after the scope block of the player update: put aim mode 2 back (see applyLook).
+     void afterLook(uint8_t *rdram, R5900Context *ctx, PS2Runtime *rt)
+@@ -383,6 +445,7 @@ namespace
+     void pitchAutoCentre(uint8_t *rdram, R5900Context *ctx, PS2Runtime *rt)
+     {
+         // With keyboard/mouse the player holds pitch with the mouse; the pad assist would drag the view to the horizon.
++        // Grace window inside kzInputUsingKeyboardMouse() covers stick-drift flips during a flick.
+         if (ctx->pc == kzAddrs().pitchAutoCentre && kzInputUsingKeyboardMouse())
+         {
+             ctx->pc = getRegU32(ctx, 31);
+diff --git a/src/kz_aim.h b/src/kz_aim.h
+index 07d5169..baf6b00 100644
+--- a/src/kz_aim.h
++++ b/src/kz_aim.h
+@@ -1,7 +1,7 @@
+ #pragma once
+ 
+-// Mouse aim as an engine patch: raw mouse motion is added to the local player's yaw/pitch deltas inside the game's own
+-// player update, so it is 1:1 with no stick acceleration, deadzone or turn-rate cap. See docs/findings.md "Mouse aim".
++// Mouse aim as an engine patch: raw mouse counts become uncapped turn values on ctrl+0x3C (body heading path) and
++// pitch deltas on ApplyLook — not stick ±1 / stick^3 / lookAccel. Wide flicks stay linear × sens. See docs/findings.md.
+ 
+ class PS2Runtime;
