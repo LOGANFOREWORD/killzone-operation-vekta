@@ -22,6 +22,8 @@ btn_play=▶  PLAY
 btn_apply=Applica
 btn_folder=Apri cartella
 btn_close=Chiudi
+btn_ui_sharp=UI nitida (D3D12+CAS)
+btn_effects_full=Effetti full (FSR1)
 
 status_iso_ok=●  ISO USA OK  ·  Play → killzone.exe --no-launcher  ·  locked 120 ·  Show=0
 status_iso_missing=●  ISO USA mancante

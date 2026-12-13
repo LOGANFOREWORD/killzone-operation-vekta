@@ -1579,18 +1579,19 @@ namespace Killzone1Remastered
             _tg = new IntStepper(Current.ThreadedGraphics, -1, 1) { Location = new Point(20, 210) };
             _clearCache = MkCheck("Clear Vulkan cache al Play", Current.ClearVulkanCache, 200, 212, 300);
 
-            var btnEffects = new AccentButton
-            {
-                Text = "Effetti full (FSR1)", Kind = AccentButton.StyleKind.Primary,
-                Location = new Point(20, 280), Size = new Size(220, 40)
-            };
+            // P0: UI nitida = percorso consigliato (Primary); Effetti full resta opt-in (Secondary).
             var btnUi = new AccentButton
             {
-                Text = "UI nitida (D3D12+CAS)", Kind = AccentButton.StyleKind.Secondary,
+                Text = Loc.T("btn_ui_sharp", "UI nitida (D3D12+CAS)"), Kind = AccentButton.StyleKind.Primary,
+                Location = new Point(20, 280), Size = new Size(220, 40)
+            };
+            var btnEffects = new AccentButton
+            {
+                Text = Loc.T("btn_effects_full", "Effetti full (FSR1)"), Kind = AccentButton.StyleKind.Secondary,
                 Location = new Point(256, 280), Size = new Size(220, 40)
             };
-            btnEffects.Click += (s, e) => { Current.ApplyEffectsFullProfile(); ReloadFromCurrent(); };
             btnUi.Click += (s, e) => { Current.ApplyUiSharpProfile(); ReloadFromCurrent(); };
+            btnEffects.Click += (s, e) => { Current.ApplyEffectsFullProfile(); ReloadFromCurrent(); };
 
             card.Controls.Add(MakeMuted("WindowMode", 20, 50));
             card.Controls.Add(_winMode);
@@ -1605,7 +1606,7 @@ namespace Killzone1Remastered
             card.Controls.Add(_showFps); card.Controls.Add(_framePace);
             card.Controls.Add(MakeMuted("ThreadedGraphics (-1 / 0 / 1)", 20, 192));
             card.Controls.Add(_tg); card.Controls.Add(_clearCache);
-            card.Controls.Add(btnEffects); card.Controls.Add(btnUi);
+            card.Controls.Add(btnUi); card.Controls.Add(btnEffects);
 
             var hint = new Label
             {
