@@ -203,7 +203,7 @@ namespace Killzone1Remastered
             return
                 "[Config]\r\nVersion=3\r\n\r\n" +
                 "[Display]\r\nWindowMode=borderless\r\nWidth=2560\r\nHeight=1440\r\n" +
-                "VSync=1\r\nFpsLimit=120\r\nShowFps=0\r\nFramePacing=0\r\nThreadedGraphics=0\r\n\r\n" +
+                "VSync=1\r\nFpsLimit=120\r\nShowFps=0\r\nFramePacing=0\r\nThreadedGraphics=-1\r\n\r\n" +
                 "[Graphics]\r\nRenderer=d3d12\r\nRenderScalePolicy=quality\r\nUpscale=4\r\n" +
                 "Upscaler=off\r\nUpscalerSharpening=0\r\nFSR3InputMode=strict\r\n" +
                 "Aspect=16:9\r\nAnisotropy=16\r\nMipmapping=highest\r\nFXAA=0\r\nSMAA=0\r\n" +

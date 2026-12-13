@@ -64,8 +64,9 @@ Copia anche la cartella `locales\`.
 - **UI nitida** (default stabile P0): D3D12 + CAS, upscaler off, VSync on — meno stress audio.  
 - **Effetti full**: Vulkan + FSR1 — opt-in; può stressare l’audio sotto carico.  
 - Env: `KZ_VU_CACHE_MB=256`, `KZ_AUDIO_BUFFER_MS=360`, `KZ_AUDIO_HIGH_MS=560`.  
-- Se stutter/hitch: UI nitida + VSync + VU 256 + buffer audio; ISO su SSD/NVMe.  
-- **Prima visita / hitch lungo**: la recomp può compilare codice VU al volo (cache a freddo). Aspetta il primo caricamento; le sessioni successive con VU 256 sono più stabili.
+- Se stutter/hitch: **ISO su NVMe** (non HDD) + UI nitida + VSync=FpsLimit al Hz monitor + VU 256 + audio 360/560 + `ThreadedGraphics=-1` (USA).  
+- **Prima visita / hitch lungo**: la recomp può compilare codice VU al volo (cache a freddo). Aspetta il primo caricamento; le sessioni successive con VU 256 sono più stabili.  
+- «Nativo» realistico = meno hitch recomp, **non** decompilazione totale in C++. Dettaglio: [STUTTER_E_NATIVO.md](STUTTER_E_NATIVO.md).
 
 Checklist prove ordinate: [SMOKE_TEST.md](SMOKE_TEST.md) · verify env: `powershell -File tools\verify-env.ps1`.
 
@@ -83,3 +84,5 @@ Vedi [LINGUE_USA_BOOT.md](LINGUE_USA_BOOT.md).
 | Mouse non muove la camera | Usa build Extended con i fix mouse (patch locale) + RawMouse on |
 | Audio a scatti con FSR1 | Torna al profilo UI nitida / alza buffer audio |
 | Doppia UI launcher gioco | Verifica `Launcher.Show=0` nell’ini |
+| Scatti anche con UI nitida | ISO su NVMe? Log: `cache size: 256 MB`, niente `cache full`, `CD image` su SSD |
+| Hitch solo in zone nuove | First-visit compile VU/GPU — atteso; non è un bug di settings |

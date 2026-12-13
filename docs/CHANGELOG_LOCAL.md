@@ -3,6 +3,14 @@
 Elenco onesto di ciò che abbiamo esteso/migliorato rispetto a un checkout Extended tipico.  
 **Non** sostituisce il changelog upstream. Dettaglio crediti: [CREDITS.md](../CREDITS.md).
 
+## 2026-12-13 — Anti-stutter (NVMe + VU log + ThreadedGraphics)
+
+- Diagnosi: ISO su **HDD G:** (ST4000DM004) + present/VU/audio come fonti hitch residue; «nativo» = ridurre hitch recomp, non rewrite C++.
+- Copia locale consigliata: ISO + PC-Extended + launcher su **NVMe E:** (originale G: tenuto); `Paths.ISO` aggiornato.
+- Runtime: log startup `[kzvu] microVU1 program cache size: … MB`; warning se `KZ_VU_CACHE_MB` unset.
+- Default launcher: `ThreadedGraphics=-1` (auto ON su USA); FramePacing resta 0 con VSync.
+- Tip/docs: `tip_hitch`, [STUTTER_E_NATIVO.md](STUTTER_E_NATIVO.md), bat Remastered preferisce E:.
+
 ## 2026-12-13 — P1 residuo + P2 packaging/docs
 
 - i18n: label tecniche UI (VSync, Glow, Renderer, SkipIntro, …) via `locales/` IT+EN; tip **first-visit compile** (JIT VU).

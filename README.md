@@ -73,8 +73,9 @@ Checklist prove: [docs/SMOKE_TEST.md](docs/SMOKE_TEST.md).
 
 - Profilo **UI nitida** (D3D12 + CAS, Upscaler off) + **VSync on**
 - Env: `KZ_VU_CACHE_MB=256`, `KZ_AUDIO_BUFFER_MS=360`, `KZ_AUDIO_HIGH_MS=560` (bat Remastered o impostate dal launcher)
-- Se stutter: UI nitida + VSync + VU 256 + buffer audio; ISO preferibilmente su SSD/NVMe
+- Se stutter: **ISO su NVMe**, UI nitida + VSync=FpsLimit al Hz monitor + VU 256 + audio 360/560 + `ThreadedGraphics=-1` (USA)
 - **Effetti full** (Vulkan+FSR1) resta opt-in
+- «Nativo» realistico = meno hitch della recomp (**non** decompilazione totale). Vedi [docs/STUTTER_E_NATIVO.md](docs/STUTTER_E_NATIVO.md)
 
 Guida completa (IT): [docs/GUIDA_IT.md](docs/GUIDA_IT.md) · Short EN: [docs/GUIDE_EN.md](docs/GUIDE_EN.md)  
 Come applicare i miglioramenti C++ locali: [patches/README.md](patches/README.md)

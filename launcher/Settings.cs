@@ -30,7 +30,7 @@ namespace Killzone1Remastered
         public bool Smaa = false;
         public bool TextureReplacement = true;
         public bool FramePacing = false;
-        public int ThreadedGraphics = 0;
+        public int ThreadedGraphics = -1;
         public float RenderDistance = 2.0f;
         public float LodScale = 2.0f;
         // FOV ~98: sweep meno “stretto” del nativo ~87; WeaponFOV allineato.
@@ -90,7 +90,8 @@ namespace Killzone1Remastered
             Anisotropy = 16; Mipmapping = "highest";
             TextureReplacement = true;
             VSync = true; FpsLimit = 120; FramePacing = false;
-            ThreadedGraphics = 0;
+            // -1 = auto: ON su ISO USA (VIF1 worker), OFF su PAL (race note upstream).
+            ThreadedGraphics = -1;
             RenderDistance = 2f; LodScale = 2f;
             Fov = 98f; WeaponFov = 92f;
             ApplyMouseLinearDefaults();
@@ -121,7 +122,8 @@ namespace Killzone1Remastered
             Anisotropy = 16; Mipmapping = "highest";
             TextureReplacement = true;
             VSync = true; FpsLimit = 120; FramePacing = false;
-            ThreadedGraphics = 0;
+            // -1 = auto ON su USA: riduce hitch da VIF1/VU1 sincroni. Lascia 0 solo se black-load.
+            ThreadedGraphics = -1;
             RenderDistance = 2f; LodScale = 2f;
             Fov = 98f; WeaponFov = 92f;
             ApplyMouseLinearDefaults();

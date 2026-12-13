@@ -10,7 +10,7 @@ VSync=1
 FpsLimit=120
 ShowFps=1
 FramePacing=0
-ThreadedGraphics=0
+ThreadedGraphics=-1
 
 [Graphics]
 Renderer=d3d12

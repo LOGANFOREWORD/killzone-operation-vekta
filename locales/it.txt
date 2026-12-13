@@ -92,7 +92,7 @@ status_iso_ok=●  ISO USA OK  ·  Play → killzone.exe --no-launcher  ·  lock
 status_iso_missing=●  ISO USA mancante
 
 tip_display_default=Default = «UI nitida» (D3D12+CAS, VSync on, audio-safe). «Effetti full» = Vulkan+FSR1 opt-in.
-tip_hitch=Se stutter/hitch: VSync on + UI nitida + KZ_VU_CACHE_MB=256 (bat) + buffer audio 360/560. ISO meglio su SSD/NVMe.
+tip_hitch=Stutter: ISO su NVMe (non HDD) + VSync=FpsLimit al Hz monitor + UI nitida + VU 256 + audio 360/560 + ThreadedGraphics=-1 (USA). «Nativo» qui = meno hitch recomp, NON decompilazione C++. Exclusive fullscreen = A/B anti-DWM.
 tip_audio_lang=Gioco: English (boot USA SCUS-97402). Nessuno switch lingua → emulatore.\nIT reale solo fuori da questo EXE (PCSX2 + SCES-52004 via bat separato).\nAudio: KZ_AUDIO_BUFFER_MS=360 / KZ_AUDIO_HIGH_MS=560 (già nel bat Remastered).
 tip_graphics=Profilo locked 120 @1440p: Vulkan + FSR1 + Upscale=3 + SharpScaling.\nAlternativa UI nitida: D3D12 + Upscaler=off + CAS Sharpen alto (pagina Qualità).\nFSR1/FSR3 forzano Renderer=vulkan in scrittura ini.
 tip_effects=Glow = alone emissivo reale. Noise = film grain (on/off). LensBlur = blur lente.\nMotionBlur spesso toglie fluidità a 120 FPS — default Remastered = OFF.\nNessuna chiave Smoke/Fog: la nebbia scala con RenderDistance.

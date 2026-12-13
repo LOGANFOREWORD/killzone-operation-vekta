@@ -13,6 +13,7 @@ Base: commit in `UPSTREAM_COMMIT.txt` su https://github.com/Tzeentchnet/Killzone
 | `kz_main.cpp` | Hook/init correlati alle patch aim/input | `topics/04-config.patch` |
 | `kz_timefix.cpp` | Timing / hitch minori | `topics/04-config.patch` |
 | `kz_launcher.cpp` | Allineamento con flusso `--no-launcher` | `topics/04-config.patch` |
+| `kz_vu.cpp` (+ `ext/kzvu` locale) | Warning se `KZ_VU_CACHE_MB` unset; log size cache a startup (anti-hitch diag) | overlay / build Extended locale |
 
 La unificata `extended-local-improvements.patch` = somma dei topic (stesso contenuto).
 

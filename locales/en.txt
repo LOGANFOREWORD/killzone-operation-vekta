@@ -92,7 +92,7 @@ status_iso_ok=●  USA ISO OK  ·  Play → killzone.exe --no-launcher  ·  lock
 status_iso_missing=●  USA ISO missing
 
 tip_display_default=Default = Sharp UI (D3D12+CAS, VSync on, audio-safe). Full effects = Vulkan+FSR1 opt-in.
-tip_hitch=If stutter/hitch: VSync on + Sharp UI + KZ_VU_CACHE_MB=256 (bat) + audio buffers 360/560. Prefer ISO on SSD/NVMe.
+tip_hitch=Stutter: ISO on NVMe (not HDD) + VSync=FpsLimit matching monitor Hz + Sharp UI + VU 256 + audio 360/560 + ThreadedGraphics=-1 (USA). “Native” here = fewer recomp hitches, NOT a C++ decompile. Exclusive fullscreen = optional anti-DWM A/B.
 tip_audio_lang=Game language: English (USA boot SCUS-97402). No in-launcher language switch.\nReal Italian only outside this EXE (PCSX2 + SCES-52004 via separate bat).\nAudio: KZ_AUDIO_BUFFER_MS=360 / KZ_AUDIO_HIGH_MS=560 (already in Remastered bat).
 tip_graphics=Locked 120 @1440p profile: Vulkan + FSR1 + Upscale=3 + SharpScaling.\nSharp UI alternative: D3D12 + Upscaler=off + high CAS Sharpen (Quality page).\nFSR1/FSR3 force Renderer=vulkan when writing the ini.
 tip_effects=Glow = real emissive bloom. Noise = film grain. LensBlur = lens blur.\nMotionBlur often hurts feel at 120 FPS — Remastered default = OFF.\nNo Smoke/Fog keys: fog scales with RenderDistance.
