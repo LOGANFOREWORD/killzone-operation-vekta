@@ -1,9 +1,11 @@
-# Killzone PC Native — for fun
+# Killzone 1 Remastered
 
-Piccoli miglioramenti e un **launcher Windows (C#)** per giocare al port nativo di *Killzone* (PS2 → PC) costruito da upstream.  
+Companion **personale / for fun** intorno al port nativo non ufficiale di *Killzone* (PS2 → PC): launcher Windows (C#), preset, patch mira/input/audio e docs.  
 **Questo repository non include il gioco, ISO, dump, asset Sony né `killzone.exe`.**
 
-> **Bring your own disc.** Devi usare **la tua copia/dump legale** di Killzone (tipicamente ISO NTSC-U `SCUS-97402` per il profilo Remastered USA). Nessun file commerciale viene redistribuito qui.
+> **Bring your own disc.** Usa **la tua copia/dump legale** di Killzone (tipicamente ISO NTSC-U `SCUS-97402` per il profilo Remastered USA). Nessun file commerciale viene redistribuito qui.
+
+> **Non ufficiale.** Non è un prodotto Sony / Guerrilla. L’autore del companion ha solo **esteso e migliorato** pezzi concreti sopra l’upstream — il lavoro pesante (recomp, host, renderer) è di KillzoneRecomp / KillzoneRecomp-Extended.
 
 ## Cosa c’è / cosa non c’è
 
@@ -18,14 +20,27 @@ Piccoli miglioramenti e un **launcher Windows (C#)** per giocare al port nativo 
 
 ## Crediti (obbligatori)
 
-Il lavoro pesante — recompiler, host, renderer, launcher built-in Extended — è di **upstream**:
+### Upstream — lavoro principale
 
-- Continuazione attiva: [Tzeentchnet/KillzoneRecomp-Extended](https://github.com/Tzeentchnet/KillzoneRecomp-Extended) (MIT sul codice proprio del repo; parti PCSX2/PS2Recomp e i **build** restano GPL-3.0 — vedi `LICENSE` upstream)
-- Progetto originale: [drakolordx7/KillzoneRecomp](https://github.com/drakolordx7/KillzoneRecomp)
+| Progetto | Link | Licenza (riepilogo) |
+|---|---|---|
+| **Killzone Recomp Extended** (continuazione attiva) | [Tzeentchnet/KillzoneRecomp-Extended](https://github.com/Tzeentchnet/KillzoneRecomp-Extended) | MIT sul codice proprio del repo; PCSX2/PS2Recomp e i **build** → GPL-3.0 |
+| **KillzoneRecomp** (originale) | [drakolordx7/KillzoneRecomp](https://github.com/drakolordx7/KillzoneRecomp) | GPL-3.0 |
+| **PS2Recomp** | [ran-j/PS2Recomp](https://github.com/ran-j/PS2Recomp) | GPL-3.0 (submodule upstream) |
 
-Questo repo è solo **for fun**: estensioni/miglioramenti minori (launcher custom, preset, fix mouse/audio locali, docs IT). **Non** è un prodotto ufficiale Sony / Guerrilla, e **non** ci appropriamo del lavoro upstream.
+### Cosa migliora questo companion (onesto, senza gonfiare)
 
-Dettaglio: [CREDITS.md](CREDITS.md) · nota legale breve: [docs/LEGAL.md](docs/LEGAL.md)
+Rispetto a un checkout Extended tipico, qui trovi:
+
+- **Launcher WinForms custom** — UI IT/EN, navigazione sezioni, preset **UI nitida** / **Effetti full**, path portabili, scrittura verificata di `killzone.ini`
+- **Mira KBM lineare** — delta × sens × scale; **RawMouse** / relative mouse senza curva OS
+- **Scale pitch/yaw** separati (`MouseYawScale` / `MousePitchScale`) in ini + UI
+- **Bypass / gestione scope mode 2** (sniper) e **mute pad look** mentre mira il mouse
+- **Focus / relative mouse fixes** — re-grab dopo `FOCUS_LOST`, capture idempotente, fallback delta da motion events
+- **Buffer audio** più ampi / profilo default audio-safe sotto carico FSR/Vulkan
+- **Tip/config + docs** IT/EN (install, legale, changelog locale, come applicare le patch)
+
+Dettaglio completo: [CREDITS.md](CREDITS.md) · changelog locale: [docs/CHANGELOG_LOCAL.md](docs/CHANGELOG_LOCAL.md) · nota legale: [docs/LEGAL.md](docs/LEGAL.md)
 
 ## Requisiti
 
@@ -59,4 +74,4 @@ Come applicare i miglioramenti C++ locali: [patches/README.md](patches/README.md
 
 ## English (short)
 
-Community **for-fun** extras around the unofficial Killzone PC recomp port. **No game files.** Build Extended from upstream, use your own legal ISO, build this C# launcher, point `KILLZONE_ROOT` at your game folder. Full credit to KillzoneRecomp / KillzoneRecomp-Extended authors.
+**Killzone 1 Remastered** is a personal **for-fun** companion (custom WinForms launcher, KBM aim tweaks, audio buffer defaults, docs) around the unofficial Killzone PC recomp port. **No game files.** Build Extended from upstream, use your own legal ISO, build this C# launcher, point `KILLZONE_ROOT` at your game folder. Full credit to KillzoneRecomp / KillzoneRecomp-Extended authors — see [CREDITS.md](CREDITS.md).
